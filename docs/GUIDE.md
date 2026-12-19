@@ -43,11 +43,14 @@ Keep the string and token private: never paste them into chat, tickets or files 
 | `/qa-hub build <Provider>` | find and fix a failing provider build |
 | `/qa-hub setup` | provider setup, tests, docs, compile check |
 | `/qa-hub verify DRIVERS-12345` | read-only QA verification of a ticket |
+| `/qa-hub rules` | same as `/qa` (shared QA rules) |
 | `/static-driver-bug-report` | turn a test run's failures into a bug document |
 | `/qa status` | is the shared rules server active, which version |
 | `/qa cases VARCHAR` | list test cases (leave the type out for all) |
-| `/qa skills` | list shared skills |
+| `/qa skills` | list shared skills (ask for one by name to read it) |
 | `/qa operators VARCHAR` | operators supported for a data type |
+| `/qa rules VARCHAR` | all rules (operators and capabilities) for a data type |
+| `/qa capabilities` | column capabilities (Filterable, Sortable ...) |
 | `/qa history` | published rule versions |
 | `/qa propose <idea + source>` | suggest a new rule or test case |
 | `/qa mine <your name>` | your suggestions and their status |
