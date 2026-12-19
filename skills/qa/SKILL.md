@@ -3,7 +3,7 @@ name: qa
 description: Easy commands for the central QA rules (qa-knowledge MCP). Use /qa status|cases|skills|operators|history|propose|mine|pending|approve|reject|publish|rollback|help. Reads approved rules, proposes changes, and (admins) reviews and publishes them.
 ---
 
-Use ONLY the `qa-knowledge` MCP tools (names start `mcp__qa-knowledge__`). If they are missing, say: "qa-knowledge is not active in this session. Run `claude mcp list`; if it is missing run `.\register-mcp.ps1` in QA-Toolkit\qa-platform, then start a NEW session." Never guess rules and never use old local copies of rules. Always state the rule version a result came from. If a tool returns `{"error": ...}`, show the error plainly.
+Use ONLY the `qa-knowledge` MCP tools (names start `mcp__qa-knowledge__`). If they are missing, say: "qa-knowledge is not active in this session. Run `claude mcp list`; if it is missing run `.\register-mcp.ps1` in cdata-qa-mcp\qa-platform, then start a NEW session." Never guess rules and never use old local copies of rules. Always state the rule version a result came from. If a tool returns `{"error": ...}`, show the error plainly.
 
 Route by the first word after /qa (no word = `help`):
 

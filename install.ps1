@@ -1,4 +1,4 @@
-# Installs the toolkit for the current user:
+# Installs CData QA MCP for the current user:
 #  1. copies every folder in skills\ into ~\.claude\skills (existing copies are backed up as <name>.bak-<time>)
 #  2. sets QUERYGEN_HOME (user environment) so the static-driver skills find apps\QueryGeneration here
 # Re-run after every `git pull` to update. Add -Mcp to also create the MCP virtual environment.

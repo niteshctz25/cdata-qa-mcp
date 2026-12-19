@@ -1,6 +1,6 @@
-# QA Toolkit - Team Guide
+# CData QA MCP - Team Guide
 
-Three things you can do with this toolkit:
+Three things you can do with this repository:
 1. **Run driver tests** from Claude Code (with a web UI).
 2. **Use the shared QA rules** (`/qa` commands) and suggest new ones.
 3. **Update the tools** for everyone.
@@ -11,10 +11,10 @@ Three things you can do with this toolkit:
 
 **You need:** Claude Code, Git, JDK 17+, Python 3.10+ (Python only for step 1.3).
 
-### 1.1 Get the toolkit
+### 1.1 Get the code
 ```powershell
-git clone https://github.com/niteshctz25/qa-toolkit.git
-cd qa-toolkit
+git clone https://github.com/niteshctz25/cdata-qa-mcp.git
+cd cdata-qa-mcp
 .\install.ps1
 ```
 Close and reopen your terminal and Claude Code afterwards. This installs the skills and sets `QUERYGEN_HOME`.
@@ -25,7 +25,7 @@ In Claude Code type `/qa-hub`. It should list the tools.
 ### 1.3 Connect the shared QA rules (optional, needs two values from your QA admin)
 Ask your QA admin for: **(a)** the team connection string and **(b)** the team token (the same token for everyone). Then run:
 ```powershell
-cd qa-toolkit\qa-platform
+cd cdata-qa-mcp\qa-platform
 .\register-mcp.ps1
 ```
 Paste the two values when asked (nothing shows as you type). Start a **new** Claude Code session and type `/qa status`. It should show the active rules version.
@@ -91,7 +91,7 @@ Everything lives in this repository:
 
 Steps:
 ```powershell
-cd qa-toolkit
+cd cdata-qa-mcp
 git pull
 git checkout -b my-change
 ```

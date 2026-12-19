@@ -1,7 +1,7 @@
-# QA Toolkit - everything in one place
+# CData QA MCP - everything in one place
 
 ```
-QA-Toolkit/
+cdata-qa-mcp/
   skills/                 each skill stays separate; edit the one you need
     qa-hub/                 one entry point: /qa-hub static|build|setup|verify|rules
     static-driver-testing/  opens the Static Test UI (or headless scripts)
