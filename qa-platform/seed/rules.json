@@ -1,0 +1,33 @@
+{
+  "_note": "Extracted ONLY from statements in static-driver-testing/SKILL.md section 4-6. Generic (all drivers). The skill states operators per type FAMILY (int/date/datetime/string); applying a family to SMALLINT/BIGINT/CHAR/TIMESTAMP is an assumption to confirm. Types the skill never mentions (DECIMAL, FLOAT, DOUBLE, TIME, BOOLEAN) are intentionally NOT seeded. When an RSD lists supportedoperators, those override these defaults per driver.",
+  "extra_operators": [["CONTAINS", "CONTAINS"], ["NOT_CONTAINS", "NOT CONTAINS"]],
+  "rules": [
+    {"data_types": ["INTEGER", "SMALLINT", "BIGINT", "DATE", "TIMESTAMP"], "capability": "Filterable",
+     "operators": ["EQUALS", "NOT_EQUALS", "GREATER_THAN", "LESS_THAN", "GREATER_THAN_OR_EQUAL", "LESS_THAN_OR_EQUAL", "BETWEEN", "IS_NULL", "IS_NOT_NULL", "IN", "NOT_IN"],
+     "source": "static-driver-testing/SKILL.md s4 Columns (int/date/datetime)"},
+    {"data_types": ["VARCHAR", "CHAR"], "capability": "Filterable",
+     "operators": ["LIKE", "NOT_LIKE", "CONTAINS", "NOT_CONTAINS", "IN", "NOT_IN", "EQUALS", "NOT_EQUALS", "IS_NULL", "IS_NOT_NULL"],
+     "source": "static-driver-testing/SKILL.md s4 Columns (string)"}
+  ],
+  "test_cases": [
+    {"code": "SEL-OPS-FILTERABLE", "title": "Every operator on key and filterable columns", "description": "Key columns and all filterable columns get every operator of their type. Positive values from the real SELECT * baseline; negatives are near-miss or non-existing values (valid dates for date columns).", "expected": "Rows match the baseline recomputed client-side; filter runs server-side when the operator is declared."},
+    {"code": "SEL-OPS-NONFILTERABLE", "title": "One column per data type, non-filterable", "description": "Non-filterable columns: ONE column per data type with = and !=.", "expected": "Correct rows; client-side filtering is by design."},
+    {"code": "SEL-KEY-NO-AND", "title": "Key column is never ANDed with another column", "description": "Id=1 and Id=1 OR Id=2 only. Composite keys: key AND key only.", "expected": "Single-key predicates only."},
+    {"code": "SEL-COMBOS", "title": "AND / OR combinations on non-key columns", "description": "AND pairs, then 3 columns, then all together; cross-column OR pairs and all; same-column OR; filterable AND non-filterable.", "expected": "Rows equal baseline recomputation."},
+    {"code": "SEL-MIRROR", "title": "Mirror columns", "description": "Only the RSD-declared operators; when = is supported also IN (a,b) and (c = a OR c = b).", "expected": "Query slicing: one request per value."},
+    {"code": "SEL-PSEUDO", "title": "Pseudo columns", "description": "=, IN, same-column OR; control row connects with PseudoColumns=*=* and checks they appear in SELECT *.", "expected": "Pseudo columns present and filterable as declared."},
+    {"code": "SEL-SERVER-CLIENT", "title": "Server- vs client-side filtering", "description": "Each predicate located in the driver log. Operator declared in supportedoperators but evaluated client-side is a FAIL even if rows are right. = supported with IN/OR: expect query slicing (request count noted).", "expected": "Declared operators run server-side."},
+    {"code": "SEL-404", "title": "404 / non-existing values", "description": "For key/mirror/pseudo columns IN (existing, nonexistent) and (c = existing OR c = nonexistent) must return the existing record.", "expected": "404 does not fail the query; other API errors (400, 403) are exposed."},
+    {"code": "SEL-ENUM", "title": "Enum values", "description": "Every allowed value, then an invalid one.", "expected": "Descriptive error naming valid values = PASS; status-code-only error = FAIL; silent 0 rows = WARN."},
+    {"code": "SEL-SUBQUERY", "title": "Subquery IN / NOT IN", "description": "Inner query run separately and the result recomputed.", "expected": "Matches recomputation."},
+    {"code": "SEL-AGG", "title": "Aggregates", "description": "COUNT, SUM, AVG, MIN, MAX.", "expected": "Match baseline recomputation."},
+    {"code": "SEL-JOIN", "title": "JOINs", "description": "INNER, LEFT, RIGHT, FULL, CROSS over sys_foreignkeys or RSD references=.", "expected": "Row counts match recomputation."},
+    {"code": "SEL-INTEGRITY", "title": "Integrity and data mapping", "description": "Duplicate columns, duplicate keys/rows; RSD vs returned columns, NULL-only columns, type validity.", "expected": "No duplicates; RSD matches returned columns."},
+    {"code": "CUD-INSERT", "title": "INSERT (limited)", "description": "Without required columns (error must name them); valid values + read-back; invalid value in up to 3 columns of different types; NULL into nullable and required columns; read-only column (error must name it); BatchSize=2 with 5 INSERTs.", "expected": "3 write requests (2+2+1); 5 requests = WARN."},
+    {"code": "CUD-UPDATE", "title": "UPDATE", "description": "Valid value per updatable column (max 5) + read-back; several columns; invalid values; set value then NULL and read back; required column to NULL; read-only column; WHERE Id IN (a,b).", "expected": "A skipped NULL is FAIL; affected rows 2 for IN."},
+    {"code": "CUD-DELETE", "title": "DELETE", "description": "= id; IN with two existing ids with read-back; IN with non-existing ids.", "expected": "Rows removed; affected-row counts correct."},
+    {"code": "PROC-POS-NEG", "title": "Stored procedures", "description": "Positive: required only, each optional, pairs, all. Negative: each required omitted, none, wrong types, unknown parameter. RSB vs help.htm, outputs vs RSB.", "expected": "A negative call that succeeds is FAIL."},
+    {"code": "AUTH-NEG", "title": "Authentication", "description": "Valid connection plus a real data call; every secret invalid and omitted; invalid AuthScheme; identity properties omitted/invalid.", "expected": "If the valid connection fails, negatives are INCONCLUSIVE."},
+    {"code": "PROP-DOC", "title": "Driver properties", "description": "Documented type/default, reconnect with default, invalid value for boolean/integer types; MaxRows by behaviour.", "expected": "Matches documentation."}
+  ]
+}
