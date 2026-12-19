@@ -1,0 +1,29 @@
+---
+name: qa
+description: Easy commands for the central QA rules (qa-knowledge MCP). Use /qa status|cases|skills|operators|history|propose|mine|pending|approve|reject|publish|rollback|help. Reads approved rules, proposes changes, and (admins) reviews and publishes them.
+---
+
+Use ONLY the `qa-knowledge` MCP tools (names start `mcp__qa-knowledge__`). If they are missing, say: "qa-knowledge is not active in this session. Run `claude mcp list`; if it is missing run `.\register-mcp.ps1` in QA-Toolkit\qa-platform, then start a NEW session." Never guess rules and never use old local copies of rules. Always state the rule version a result came from. If a tool returns `{"error": ...}`, show the error plainly.
+
+Route by the first word after /qa (no word = `help`):
+
+| Command | Action |
+|---|---|
+| `status` | `get_active_version`; report label, date, summary, and that the connection works |
+| `cases [datatype] [driver]` | `get_test_cases`; show a short table: code, title, expected |
+| `skills` | `list_skills`; offer `get_skill <name>` to show one |
+| `operators <datatype> [capability]` | `get_supported_operators` |
+| `rules <datatype>` | `get_rule_by_data_type` |
+| `capabilities` | `get_column_capabilities` |
+| `history` | `get_rule_history` |
+| `propose <text>` | Turn the text into a proposal ({action add_rule: data_type, operator, capability, supported, source} or add_test_case: code, title, description, expected). A source (doc or ticket) is REQUIRED: ask for it if missing. Call `validate_rule_change`, show the result, and only after the user says yes call `submit_rule_change` |
+| `mine` | `get_my_changes` |
+| `pending` (admin) | `get_pending_changes` |
+| `show <id>` (admin) | `get_change_details`: existing vs proposed, validation, impact |
+| `approve <id>` (admin) | confirm with the user, then `approve_rule_change` (does not publish) |
+| `reject <id> <reason>` (admin) | `reject_rule_change` (reason required) |
+| `publish <id>` (admin) | confirm, then `publish_rule_change`; report the new version label |
+| `rollback <Vx.y>` (admin) | confirm, then `rollback_rule_version`; report the new version label |
+| `help` | print this table in one short list |
+
+Admin commands are enforced by the database: if the user is not an admin, report the `forbidden` message and stop. Before approve / reject / publish / rollback, restate what will change and wait for an explicit yes.
