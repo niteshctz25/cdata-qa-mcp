@@ -116,21 +116,21 @@ def validate_rule_change(proposal: dict) -> str:
 
 
 @mcp.tool()
-def submit_rule_change(title: str, proposal: dict, as_draft: bool = False) -> str:
-    """Propose a change (PENDING_REVIEW, or DRAFT if as_draft). Never edits published rules."""
-    return _call("qa_submit_change", title, proposal, not as_draft)
+def submit_rule_change(title: str, proposal: dict, requested_by: str, as_draft: bool = False) -> str:
+    """Propose a change (PENDING_REVIEW, or DRAFT if as_draft). requested_by = the requester's name (required). Never edits published rules."""
+    return _call("qa_submit_change", title, proposal, not as_draft, requested_by)
 
 
 @mcp.tool()
-def update_draft_change(change_id: int, proposal: dict, submit: bool = False) -> str:
-    """Edit your own DRAFT / PENDING change; submit=True sends it for review."""
-    return _call("qa_update_draft", change_id, proposal, submit)
+def update_draft_change(change_id: int, proposal: dict, requested_by: str, submit: bool = False) -> str:
+    """Edit a DRAFT / PENDING change you requested (the same name); submit=True sends it for review."""
+    return _call("qa_update_draft", change_id, proposal, submit, requested_by)
 
 
 @mcp.tool()
-def get_my_changes() -> str:
-    """Your own change requests and their status."""
-    return _call("qa_my_changes")
+def get_my_changes(requested_by: str = "") -> str:
+    """Change requests and their status; give your name to see only yours."""
+    return _call("qa_my_changes", requested_by)
 
 
 @mcp.tool()
