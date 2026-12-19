@@ -43,7 +43,6 @@ Keep the string and token private: never paste them into chat, tickets or files 
 | `/qa-hub build <Provider>` | find and fix a failing provider build |
 | `/qa-hub setup` | provider setup, tests, docs, compile check |
 | `/qa-hub verify DRIVERS-12345` | read-only QA verification of a ticket |
-| `/qa-hub report v26 yesterday` | providers failure report |
 | `/static-driver-bug-report` | turn a test run's failures into a bug document |
 | `/qa status` | is the shared rules server active, which version |
 | `/qa cases VARCHAR` | list test cases (leave the type out for all) |
@@ -120,6 +119,15 @@ description: When to use it, in one or two sentences.
 To make it reachable from `/qa-hub`, add one line for it in `skills\qa-hub\SKILL.md`.
 
 ---
+
+### 3.4 Provider setup (`/qa-hub setup`)
+The Provider Setup tool is included in `apps\TestFailureAutomation` (Java + Maven; you need Maven or IntelliJ's bundled Maven, JDK 17+, Git and SVN).
+1. Run `.\install.ps1`. On the first run it creates `apps\TestFailureAutomation\config\config.properties` and `.env` from the templates.
+2. Edit `config\config.properties`: your local paths (drivers repo, libs, tests, svn.exe, IntelliJ).
+3. Edit `.env`: **your own** Azure DevOps token, Jira credentials and build-report login. These files are git-ignored: never commit or share them.
+4. Type `/qa-hub setup`. A window opens: choose version, edition and action (Setup / Run tests / Build docs / Compile check).
+5. "Run tests" pre-fills failing tests from `reports\providers-report-<version>.html`. To refresh that report run `apps\TestFailureAutomation\scripts\GenerateProvidersReport.ps1 v26 yesterday`.
+To change this tool, edit files under `apps\TestFailureAutomation` (see 3.2).
 
 ## 4. Troubleshooting
 | Problem | Fix |

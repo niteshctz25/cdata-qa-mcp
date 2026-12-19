@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Build &amp; Test Failure — New User Guide</title>
+<style>
+  :root {
+    --bg:       #0d1117;
+    --surface:  #161b22;
+    --card:     #1c2330;
+    --border:   #30363d;
+    --text:     #e6edf3;
+    --muted:    #8b949e;
+    --accent:   #58a6ff;
+    --green:    #3fb950;
+    --yellow:   #d29922;
+    --red:      #f85149;
+    --orange:   #e3973a;
+    --purple:   #bc8cff;
+    --teal:     #39c5cf;
+    --sidebar-w: 240px;
+    --topbar-h:  54px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* ─── Top bar ─── */
+  .topbar {
+    position: fixed; top: 0; left: 0; right: 0;
+    height: var(--topbar-h);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 14px;
+    padding: 0 20px;
+    z-index: 100;
+  }
+  .topbar .logo {
+    display: flex; align-items: center; gap: 10px;
+    font-weight: 700; font-size: 15px; color: var(--text);
+  }
+  .topbar .logo svg { flex-shrink: 0; }
+  .topbar .subtitle { color: var(--muted); font-size: 12px; }
+  .topbar .version-badge {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 20px; padding: 2px 10px; font-size: 11px;
+    color: var(--muted); margin-left: auto;
+  }
+
+  /* ─── Sidebar ─── */
+  .sidebar {
+    position: fixed; top: var(--topbar-h); left: 0; bottom: 0;
+    width: var(--sidebar-w);
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 16px 0;
+    z-index: 90;
+  }
+  .sidebar-section {
+    padding: 4px 16px 8px;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--muted);
+    margin-top: 8px;
+  }
+  .sidebar a {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 16px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 13px;
+    border-left: 2px solid transparent;
+    transition: all 0.15s;
+  }
+  .sidebar a:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+  .sidebar a.active {
+    color: var(--accent);
+    background: rgba(88,166,255,0.08);
+    border-left-color: var(--accent);
+  }
+  .sidebar a .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* ─── Main content ─── */
+  .main {
+    margin-left: var(--sidebar-w);
+    margin-top: var(--topbar-h);
+    padding: 40px 48px;
+    max-width: 900px;
+  }
+
+  /* ─── Pages ─── */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ─── Typography ─── */
+  h1 { font-size: 26px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+  h2 { font-size: 19px; font-weight: 700; color: var(--text); margin: 32px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  h3 { font-size: 15px; font-weight: 600; color: var(--text); margin: 20px 0 8px; }
+  h4 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; text-transform: uppercase; letter-spacing: 0.05em; }
+  p { margin-bottom: 12px; color: #c9d1d9; }
+  .page-subtitle { color: var(--muted); font-size: 14px; margin-bottom: 28px; }
+  .page-header { margin-bottom: 28px; }
+  .phase-tag {
+    display: inline-block;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+    padding: 2px 10px; border-radius: 20px;
+    margin-bottom: 10px;
+  }
+
+  /* ─── Cards ─── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .card-sm {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .card-sm .card-title { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+  .card-sm .card-val { font-size: 14px; color: var(--text); }
+
+  /* ─── Code blocks ─── */
+  pre {
+    background: #010409;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    margin: 10px 0 16px;
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+  code { font-family: "Cascadia Code","Fira Code","Consolas",monospace; }
+  pre code { color: #e6edf3; }
+  .inline-code {
+    background: rgba(110,118,129,0.18);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-family: "Cascadia Code","Fira Code","Consolas",monospace;
+    font-size: 12px;
+    color: #f0883e;
+  }
+
+  /* Code token colours */
+  .kw  { color: #ff7b72; }  /* keyword / command */
+  .cm  { color: #8b949e; }  /* comment */
+  .str { color: #a5d6ff; }  /* string */
+  .fn  { color: #d2a8ff; }  /* function / flag */
+  .num { color: #79c0ff; }  /* number */
+  .out { color: #3fb950; }  /* output */
+  .hdr { color: #ffa657; }  /* section header */
+
+  /* ─── Tables ─── */
+  .tbl-wrap { overflow-x: auto; margin: 10px 0 20px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    background: rgba(88,166,255,0.08);
+    color: var(--accent);
+    font-weight: 600;
+    text-align: left;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  td {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    vertical-align: top;
+    color: #c9d1d9;
+  }
+  tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+
+  /* ─── Badges ─── */
+  .badge {
+    display: inline-block; border-radius: 20px;
+    padding: 2px 9px; font-size: 11px; font-weight: 700;
+  }
+  .badge-red    { background: rgba(248,81,73,0.15); color: var(--red); border: 1px solid rgba(248,81,73,0.3); }
+  .badge-green  { background: rgba(63,185,80,0.15); color: var(--green); border: 1px solid rgba(63,185,80,0.3); }
+  .badge-yellow { background: rgba(210,153,34,0.15); color: var(--yellow); border: 1px solid rgba(210,153,34,0.3); }
+  .badge-blue   { background: rgba(88,166,255,0.12); color: var(--accent); border: 1px solid rgba(88,166,255,0.3); }
+  .badge-purple { background: rgba(188,140,255,0.12); color: var(--purple); border: 1px solid rgba(188,140,255,0.3); }
+  .badge-teal   { background: rgba(57,197,207,0.12); color: var(--teal); border: 1px solid rgba(57,197,207,0.3); }
+  .badge-orange { background: rgba(227,151,58,0.12); color: var(--orange); border: 1px solid rgba(227,151,58,0.3); }
+
+  /* ─── Callouts ─── */
+  .callout {
+    border-radius: 8px; padding: 12px 16px; margin: 14px 0;
+    border-left: 3px solid;
+    font-size: 13px;
+  }
+  .callout-info  { background: rgba(88,166,255,0.07); border-color: var(--accent); color: #b0c4d8; }
+  .callout-tip   { background: rgba(63,185,80,0.07); border-color: var(--green); color: #b0d4b8; }
+  .callout-warn  { background: rgba(210,153,34,0.07); border-color: var(--yellow); color: #d4c0a0; }
+  .callout-label { font-weight: 700; margin-bottom: 3px; display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .callout-info  .callout-label { color: var(--accent); }
+  .callout-tip   .callout-label { color: var(--green); }
+  .callout-warn  .callout-label { color: var(--yellow); }
+
+  /* ─── Flow diagram ─── */
+  .flow {
+    background: #010409;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px 20px;
+    font-family: "Cascadia Code","Consolas",monospace;
+    font-size: 12px;
+    color: #8b949e;
+    line-height: 1.7;
+    overflow-x: auto;
+    margin: 10px 0 20px;
+  }
+  .flow .fa { color: #ffa657; }
+  .flow .fb { color: #58a6ff; }
+  .flow .fc { color: #3fb950; }
+  .flow .fd { color: #d2a8ff; }
+  .flow .fe { color: #f85149; }
+
+  /* ─── Step list ─── */
+  .steps { list-style: none; padding: 0; margin: 12px 0 20px; }
+  .steps li {
+    display: flex; gap: 14px; align-items: flex-start;
+    margin-bottom: 12px;
+  }
+  .step-num {
+    flex-shrink: 0;
+    width: 26px; height: 26px; border-radius: 50%;
+    background: rgba(88,166,255,0.15);
+    border: 1px solid rgba(88,166,255,0.3);
+    color: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+    margin-top: 1px;
+  }
+  .step-body { flex: 1; }
+  .step-body strong { color: var(--text); }
+  .step-body p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
+
+  /* ─── File tree ─── */
+  .tree {
+    background: #010409;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    font-family: "Cascadia Code","Consolas",monospace;
+    font-size: 12px;
+    line-height: 1.8;
+    overflow-x: auto;
+  }
+  .tree .dir  { color: #58a6ff; }
+  .tree .file { color: #c9d1d9; }
+  .tree .note { color: #8b949e; }
+  .tree .new  { color: #3fb950; }
+  .tree .gen  { color: #d2a8ff; }
+
+  /* ─── Page nav buttons ─── */
+  .page-nav {
+    display: flex; gap: 10px; justify-content: flex-end;
+    margin-top: 40px; padding-top: 24px;
+    border-top: 1px solid var(--border);
+  }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 18px; border-radius: 6px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--card); color: var(--text);
+    text-decoration: none; transition: all 0.15s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-primary { background: var(--accent); color: #0d1117; border-color: var(--accent); }
+  .btn-primary:hover { background: #79bcff; color: #0d1117; border-color: #79bcff; }
+
+  /* ─── Option blocks (with/without agent) ─── */
+  .option-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0 24px; }
+  .option-block {
+    border: 1px solid var(--border);
+    border-radius: 8px; padding: 18px 20px;
+    background: var(--card);
+  }
+  .option-block.recommended { border-color: rgba(88,166,255,0.4); }
+  .option-title { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .option-desc  { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+
+  @media (max-width: 820px) {
+    .main { padding: 24px 20px; }
+    .option-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════ TOP BAR ═══════════════════════════════ -->
+<div class="topbar">
+  <div class="logo">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#58a6ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+    </svg>
+    Build &amp; Test Failure
+  </div>
+  <span class="subtitle">New User Guide</span>
+  <span class="version-badge">v25 / v26</span>
+</div>
+
+<!-- ═══════════════════════════════ SIDEBAR ═══════════════════════════════ -->
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-section">Getting Started</div>
+  <a href="#" class="active" onclick="showPage(0,this)">
+    <span class="dot" style="background:#58a6ff"></span> Overview &amp; Setup
+  </a>
+
+  <div class="sidebar-section">Phases</div>
+  <a href="#" onclick="showPage(1,this)">
+    <span class="dot" style="background:#3fb950"></span> Phase 1 — Failure Report
+  </a>
+  <a href="#" onclick="showPage(2,this)">
+    <span class="dot" style="background:#d29922"></span> Phase 2 — Provider Setup
+  </a>
+  <a href="#" onclick="showPage(3,this)">
+    <span class="dot" style="background:#bc8cff"></span> Phase 3 — Root Cause Analysis
+  </a>
+  <a href="#" onclick="showPage(4,this)">
+    <span class="dot" style="background:#f85149"></span> Phase 4 — Fix Failing Tests
+  </a>
+</nav>
+
+<!-- ═══════════════════════════════ MAIN ═══════════════════════════════ -->
+<main class="main">
+
+<!-- ══════════════════════ PAGE 0 — OVERVIEW ══════════════════════ -->
+<div class="page active" id="page-0">
+  <div class="page-header">
+    <h1>Build &amp; Test Failure — New User Guide</h1>
+    <p class="page-subtitle">Everything you need to go from zero to running all four phases in under 10 minutes.</p>
+  </div>
+
+  <h2>What does this tool do?</h2>
+  <p>
+    This is an AI-assisted automation tool for CData QA engineers. It automates the full morning routine — detecting which providers have failing nightly tests,
+    enriching the data with Jira/Azure context, setting up a local debug project, identifying the root-cause PR, and fixing the test assertions — all the way to generating a ready-to-file Jira ticket.
+  </p>
+
+  <div class="card-grid">
+    <div class="card-sm">
+      <div class="card-title" style="color:#3fb950">Phase 1</div>
+      <div class="card-val">Scrape nightly build → filter failures → enrich with Jira + PRs → HTML report</div>
+    </div>
+    <div class="card-sm">
+      <div class="card-title" style="color:#d29922">Phase 2</div>
+      <div class="card-val">Set up a local provider debug project (git pull + build + IntelliJ open)</div>
+    </div>
+    <div class="card-sm">
+      <div class="card-title" style="color:#bc8cff">Phase 3</div>
+      <div class="card-val">Run <span class="inline-code">git log</span> to find the PR that caused failures → confidence-scored HTML report</div>
+    </div>
+    <div class="card-sm">
+      <div class="card-title" style="color:#f85149">Phase 4</div>
+      <div class="card-val">AI agent reads test XML, fixes assertions, iterates until green, auto-saves Jira ticket to Downloads</div>
+    </div>
+  </div>
+
+  <h2>Prerequisites</h2>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Tool</th><th>Required For</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Java JDK 21+</strong></td><td>All phases</td><td>Must be on <span class="inline-code">PATH</span> — check with <span class="inline-code">java -version</span></td></tr>
+        <tr><td><strong>Maven 3.6+</strong></td><td>All phases</td><td>Use IntelliJ's bundled Maven or install standalone</td></tr>
+        <tr><td><strong>PowerShell 5.1+</strong></td><td>All phases</td><td>Pre-installed on Windows 10/11</td></tr>
+        <tr><td><strong>Microsoft Edge</strong></td><td>Phase 1</td><td>Required for Azure AD SSO browser automation</td></tr>
+        <tr><td><strong>Git</strong></td><td>Phase 3</td><td>Must be on <span class="inline-code">PATH</span> — used for <span class="inline-code">git log</span></td></tr>
+        <tr><td><strong>TortoiseSVN</strong></td><td>Phase 2</td><td>Or configure <span class="inline-code">svn.executable.path</span> in config</td></tr>
+        <tr><td><strong>IntelliJ IDEA</strong></td><td>Phase 2, 4</td><td>Community Edition is sufficient</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>One-Time Setup</h2>
+
+  <h3>Step 1 — Clone and open in IntelliJ</h3>
+  <pre><code><span class="cm"># Open the project folder in IntelliJ, then open a PowerShell terminal inside it</span>
+<span class="cm"># Working directory for all commands: C:\Users\NiteshSingh\IdeaProjects\Build&amp;TestFailure</span></code></pre>
+
+  <h3>Step 2 — Create your secrets file (Phase 1)</h3>
+  <pre><code><span class="cm"># Copy the template and fill in your credentials</span>
+<span class="kw">copy</span> .env.template .env</code></pre>
+
+  <p>Open <span class="inline-code">.env</span> and fill in these values:</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Variable</th><th>Required?</th><th>How to get it</th></tr></thead>
+      <tbody>
+        <tr><td><span class="inline-code">AZURE_DEVOPS_PAT</span></td><td><span class="badge badge-yellow">Optional</span></td><td>dev.azure.com → User Settings → Tokens — needs <em>Code (Read)</em> scope</td></tr>
+        <tr><td><span class="inline-code">JIRA_USERNAME</span></td><td><span class="badge badge-yellow">Optional</span></td><td>Your Jira / Atlassian account email</td></tr>
+        <tr><td><span class="inline-code">JIRA_API_TOKEN</span></td><td><span class="badge badge-yellow">Optional</span></td><td>id.atlassian.com → Security → API tokens → Create token</td></tr>
+        <tr><td><span class="inline-code">BUILD_REPORT_USERNAME</span></td><td><span class="badge badge-blue">Rarely needed</span></td><td>Basic auth fallback — leave empty</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout callout-warn">
+    <span class="callout-label">Important</span>
+    Never commit the <span class="inline-code">.env</span> file — it contains your personal tokens. It is already listed in <span class="inline-code">.gitignore</span>.
+    If Jira/Azure credentials are missing, those columns are simply hidden in the report; Phase 1 still works.
+  </div>
+
+  <h3>Step 3 — Create your paths config (Phase 2 &amp; 3)</h3>
+  <pre><code><span class="kw">copy</span> config\config.properties.template config\config.properties</code></pre>
+
+  <p>Open <span class="inline-code">config\config.properties</span> and set your local paths:</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Key</th><th>Example value</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><span class="inline-code">drivers.path</span></td><td><span class="inline-code">C:/Dev/v25/drivers</span></td><td>Git repo root for all drivers (git pull + git log run here)</td></tr>
+        <tr><td><span class="inline-code">libs.path</span></td><td><span class="inline-code">C:/libs</span></td><td>SVN-managed libs root (svn update runs here)</td></tr>
+        <tr><td><span class="inline-code">tests.path</span></td><td><span class="inline-code">C:/Dev/Tests/v25</span></td><td>SVN-managed tests root</td></tr>
+        <tr><td><span class="inline-code">svn.executable.path</span></td><td><span class="inline-code">C:/Program Files/TortoiseSVN/bin/svn.exe</span></td><td>Path to svn.exe or TortoiseProc.exe</td></tr>
+        <tr><td><span class="inline-code">intellij.path</span></td><td><span class="inline-code">C:/Program Files/JetBrains/…/bin/idea64.exe</span></td><td>Optional — auto-launches IntelliJ after setup</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Step 4 — Build the JAR (once per code change)</h3>
+  <pre><code><span class="kw">mvn</span> package <span class="fn">-q</span>
+<span class="cm"># Output: target\build-test-failure-1.0.0-jar-with-dependencies.jar (~30 seconds)</span></code></pre>
+
+  <h2>All Commands at a Glance</h2>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Phase</th><th>PowerShell Script (recommended)</th><th>Direct Java command</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="badge badge-green">Phase 1</span></td>
+          <td><span class="inline-code">powershell -File scripts\GenerateProvidersReport.ps1</span></td>
+          <td><span class="inline-code">java -Xss4m -jar target\*.jar</span></td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-yellow">Phase 2A</span></td>
+          <td><span class="inline-code">powershell -File scripts\RunProviderSetup.ps1</span></td>
+          <td><span class="inline-code">java -Xss4m -jar target\*.jar "Provider Setup"</span></td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-yellow">Phase 2</span> (Run tests + AI fix)</td>
+          <td><span class="inline-code">powershell -File scripts\RunProviderSetup.ps1</span></td>
+          <td><span class="inline-code">java -Xss4m -jar target\*.jar "Phase 2"</span> (also <span class="inline-code">Phase 1</span>, <span class="inline-code">Phase 3</span>)</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-purple">Phase 3</span></td>
+          <td><span class="inline-code">powershell -File scripts\RootCauseAnalysis.ps1 -SkipBuild</span></td>
+          <td><span class="inline-code">java -Xss4m -jar target\*.jar "Root Cause Analysis"</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout callout-tip">
+    <span class="callout-label">Tip</span>
+    Always use the PowerShell wrapper scripts — they handle <span class="inline-code">mvn package</span> and the <span class="inline-code">-Xss4m</span> stack-size flag automatically. Use direct Java commands only when the JAR is already built.
+  </div>
+
+  <div class="page-nav">
+    <button class="btn btn-primary" onclick="showPageIdx(1)">Phase 1 — Failure Report →</button>
+  </div>
+</div>
+
+
+<!-- ══════════════════════ PAGE 1 — PHASE 1 ══════════════════════ -->
+<div class="page" id="page-1">
+  <div class="page-header">
+    <span class="phase-tag badge-green" style="background:rgba(63,185,80,0.15);color:#3fb950;border:1px solid rgba(63,185,80,0.3);">Phase 1</span>
+    <h1>Failure Report</h1>
+    <p class="page-subtitle">Scrapes the nightly build report, filters providers with failing tests, and enriches each row with Jira tickets, open PRs, and failure duration — all in parallel.</p>
+  </div>
+
+  <h2>Commands</h2>
+  <pre><code><span class="cm"># Today's report (auto-detects version from config.properties)</span>
+<span class="kw">powershell</span> <span class="fn">-File</span> scripts\GenerateProvidersReport.ps1
+
+<span class="cm"># Specific date</span>
+<span class="kw">powershell</span> <span class="fn">-File</span> scripts\GenerateProvidersReport.ps1 <span class="str">2026-05-11</span>
+
+<span class="cm"># Specific version</span>
+<span class="kw">powershell</span> <span class="fn">-File</span> scripts\GenerateProvidersReport.ps1 <span class="str">v26</span>
+
+<span class="cm"># Date + version together</span>
+<span class="kw">powershell</span> <span class="fn">-File</span> scripts\GenerateProvidersReport.ps1 <span class="str">2026-05-11</span> <span class="str">v26</span>
+
+<span class="cm"># Skip Maven build (use already-built JAR — faster)</span>
+<span class="kw">powershell</span> <span class="fn">-File</span> scripts\GenerateProvidersReport.ps1 <span class="fn">-SkipBuild</span></code></pre>
+
+  <div class="callout callout-info">
+    <span class="callout-label">First-run note</span>
+    On the very first run, Microsoft Edge opens and asks you to sign in with your CData Microsoft account. After you sign in once, the session is saved to <span class="inline-code">~\.cdatabuildrep-session</span> and all future runs reuse it silently.
+  </div>
+
+  <h2>What it does — step by step</h2>
+  <ul class="steps">
+    <li>
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <strong>Resolve date &amp; version</strong>
+        <p>Reads CLI args; defaults to today's date and the version in <span class="inline-code">config.properties</span>. If today has no data, auto-falls back to yesterday.</p>
+      </div>
+    </li>
+    <li>
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <strong>Fetch test results (Edge CDP)</strong>
+        <p>Opens <span class="inline-code">cdatabuildrep.azurewebsites.net</span> using Edge Chrome DevTools Protocol — handles Azure AD SSO. Scrapes every page and deduplicates rows.</p>
+      </div>
+    </li>
+    <li>
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <strong>Filter: keep only failing providers</strong>
+        <p>Removes any provider where <span class="inline-code">passed == total</span>. Only rows with actual failures continue.</p>
+      </div>
+    </li>
+    <li>
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <strong>Enrich in parallel — 3 agents</strong>
+        <p>All three agents run concurrently via <span class="inline-code">CompletableFuture</span> with a 10-minute timeout.</p>
+      </div>
+    </li>
+    <li>
+      <div class="step-num">5</div>
+      <div class="step-body">
+        <strong>Sort &amp; prioritize</strong>
+        <p>Providers with no open PR and no Jira work are ranked highest as <span class="badge badge-red">Pickup Priority-N</span>.</p>
+      </div>
+    </li>
+    <li>
+      <div class="step-num">6</div>
+      <div class="step-body">
+        <strong>Render HTML report &amp; open in browser</strong>
+        <p>Writes <span class="inline-code">reports\providers-report.html</span> and opens it automatically.</p>
+      </div>
+    </li>
+  </ul>
+
+  <h2>The 3 parallel enrichment agents</h2>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Agent</th><th>What it does</th><th>API calls</th><th>Speed</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Agent 1</strong><br>Jira Enrichment</td>
+          <td>Batch JQL: finds In-Progress, Code-Review, and raised tickets for every provider at once</td>
+          <td>4 bulk HTTP calls (not 120+)</td>
+          <td><span class="badge badge-green">Fast</span></td>
+        </tr>
+        <tr>
+          <td><strong>Agent 2</strong><br>PR Enrichment</td>
+          <td>Maps open Azure DevOps PRs to providers via Jira dev-status API; falls back to Azure text search</td>
+          <td>1 pre-fetch + N parallel (Semaphore 8)</td>
+          <td><span class="badge badge-yellow">Medium</span></td>
+        </tr>
+        <tr>
+          <td><strong>Agent 3</strong><br>Failure History</td>
+          <td>Opens each provider's detail page in Edge, clicks the "When did this start failing?" popup, extracts the date</td>
+          <td>1 CDP browser call per provider</td>
+          <td><span class="badge badge-red">Slow (minutes)</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Understanding the report</h2>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Provider Name</strong></td><td>As shown on the build report site</td></tr>
+        <tr><td><strong>NUnit Results</strong></td><td><span class="inline-code">passed/total (N failed)</span></td></tr>
+        <tr><td><strong>Failure Started</strong></td><td>Date the provider first started failing + "N days ago"</td></tr>
+        <tr><td><strong>Jira In Progress</strong></td><td>Count of tickets actively being worked on — clickable links</td></tr>
+        <tr><td><strong>Jira Code Review</strong></td><td>Count of tickets in code review — clickable links</td></tr>
+        <tr><td><strong>Ticket Raised</strong></td><td>Maintenance tickets in New/Ready status</td></tr>
+        <tr><td><strong>Open PRs (Azure)</strong></td><td>Active Azure DevOps PRs linked to this provider</td></tr>
+        <tr><td><strong>Action Recommendation</strong></td><td>Auto-computed badge — tells you what to do next</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Action Recommendation badges — priority order</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Badge</th><th>Condition</th><th>What to do</th></tr></thead>
+      <tbody>
+        <tr><td><span class="badge badge-red">Pickup Priority-N</span></td><td>No PR, no Jira work at all</td><td><strong>Pick this up</strong> — nobody is working on it</td></tr>
+        <tr><td><span class="badge badge-blue">Ticket Raised</span></td><td>A ticket exists but work hasn't started</td><td>Assign and start it</td></tr>
+        <tr><td><span class="badge badge-yellow">Task is in Progress</span></td><td>Someone has a Jira ticket In Progress</td><td>Check with the assignee</td></tr>
+        <tr><td><span class="badge badge-blue">Task is in Code Review</span></td><td>PR/fix is in review</td><td>Wait or review</td></tr>
+        <tr><td><span class="badge badge-orange">Waiting for PR</span></td><td>Active PR exists</td><td>Wait for merge</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Output files</h2>
+  <div class="card">
+    <strong>reports\providers-report.html</strong>
+    <p style="margin:6px 0 0;color:var(--muted)">Self-contained HTML report. Interactive features: filter by name, sort any column, critical-only toggle, collapsible ticket lists. Opens automatically in your default browser.</p>
+  </div>
+
+  <h2>Troubleshooting</h2>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Problem</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td>Edge automation fails</td><td>Ensure Microsoft Edge is installed at the default path</td></tr>
+        <tr><td>Sign-in prompt appears</td><td>Sign in once — session persists. Delete <span class="inline-code">~\.cdatabuildrep-session</span> to reset.</td></tr>
+        <tr><td>Jira / PR columns missing</td><td>Check <span class="inline-code">.env</span> has valid <span class="inline-code">JIRA_USERNAME</span>, <span class="inline-code">JIRA_API_TOKEN</span>, <span class="inline-code">AZURE_DEVOPS_PAT</span></td></tr>
+        <tr><td>Wrong Jira counts</td><td>Check <span class="inline-code">config\provider-jira-map.csv</span> for name mismatches</td></tr>
+        <tr><td>Empty report</td><td>Verify the selected date has data at <span class="inline-code">cdatabuildrep.azurewebsites.net</span></td></tr>
+        <tr><td>StackOverflowError</td><td>Use wrapper scripts — they pass <span class="inline-code">-Xss4m</span> automatically</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="page-nav">
+    <button class="btn" onclick="showPageIdx(0)">← Overview</button>
+    <button class="btn btn-primary" onclick="showPageIdx(2)">Phase 2 — Provider Setup →</button>
+  </div>
+</div>
+
+
+<!-- ══════════════════════ PAGE 2 — PHASE 2 ══════════════════════ -->
+<div class="page" id="page-2">
+  <div class="page-header">
+    <span class="phase-tag" style="background:rgba(210,153,34,0.15);color:#d29922;border:1px solid rgba(210,153,34,0.3);">Phase 2</span>
+    <h1>Provider Debug Setup</h1>
+    <p class="page-subtitle">Sets up a local debug project for any CData provider — pulls the latest code, builds the debug project, writes a single <code>CLAUDE.md</code> AI instruction file into the provider's tests folder, and optionally opens IntelliJ ready for test execution.</p>
+  </div>
+
+  <h2>Phase 2A — Provider Setup</h2>
+  <h3>Command</h3>
+  <pre><code><span class="kw">powershell</span> <span class="fn">-File</span> scripts\RunProviderSetup.ps1</code></pre>
+
+  <p>A popup dialog appears. Fill it in:</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Field</th><th>Example</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Provider Name</strong></td><td><span class="inline-code">Exchange</span></td><td>Short name — auto-prefixed to <span class="inline-code">ProviderExchange</span></td></tr>
+        <tr><td><strong>Edition</strong></td><td><span class="inline-code">jdbc</span>, <span class="inline-code">odbc</span>, <span class="inline-code">ado</span>, <span class="inline-code">powerbi</span>, <span class="inline-code">tableau</span> (version v25/v26/v27, v26 default)</td><td>Action: Setup / Run tests (pre-filled from the report, auto AI fix, patch + Jira draft in Downloads) / Build docs / Compile check</td></tr>
+        <tr><td><strong>Skip Updates</strong></td><td>Unchecked (default)</td><td>Check to skip SVN + Git pulls (faster if already up-to-date)</td></tr>
+        <tr><td><strong>Open in IntelliJ</strong></td><td>Checked</td><td>Opens the debug project automatically after build</td></tr>
+        <tr><td><strong>Open Existing Only</strong></td><td>Unchecked</td><td>Check to skip the build and open an already-built <span class="inline-code">.ipr</span> directly</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>What it does — step by step</h2>
+  <ul class="steps">
+    <li>
+      <div class="step-num">0a</div>
+      <div class="step-body">
+        <strong>git pull</strong> in <span class="inline-code">drivers.path</span>
+        <p>Skipped if "Skip Updates" is checked.</p>
+      </div>
+    </li>
+    <li>
+      <div class="step-num">0b</div>
+      <div class="step-body">
+        <strong>svn update</strong> in <span class="inline-code">libs.path</span> and <span class="inline-code">tests.path</span>
+        <p>Skipped if "Skip Updates" is checked.</p>
+      </div>
+    </li>
+    <li>
+      <div class="step-num">1/3</div>
+      <div class="step-body">
+        <strong>make data prod=ProviderExchange</strong>
+        <p>Builds the data artifacts for the provider in <span class="inline-code">drivers.path\Release</span>.</p>
+      </div>
+    </li>
+    <li>
+      <div class="step-num">2/3</div>
+      <div class="step-body">
+        <strong>make data _urls _jdbc</strong> (or <span class="inline-code">_odbc</span>)
+        <p>Builds the URL/connection artifacts inside the provider's Release folder.</p>
+      </div>
+    </li>
+    <li>
+      <div class="step-num">3/3</div>
+      <div class="step-body">
+        <strong>tcl jdbcproj.tcl ProviderExchange</strong>
+        <p>Generates the IntelliJ <span class="inline-code">.ipr</span> debug project.</p>
+      </div>
+    </li>
+    <li>
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <strong>Open IntelliJ</strong>
+        <p>Opens <span class="inline-code">ProviderExchange_jdbc.ipr</span> in <span class="inline-code">idea64.exe</span> if "Open in IntelliJ" was checked.</p>
+      </div>
+    </li>
+    <li>
+      <div class="step-num" style="background:rgba(188,140,255,0.15);border-color:rgba(188,140,255,0.3);color:var(--purple)">AI</div>
+      <div class="step-body">
+        <strong>CLAUDE.md written (runs in parallel with the build)</strong>
+        <p>The Java process reads <span class="inline-code">skills\SKILL.md</span>, inlines its content into the template, and writes a single <span class="inline-code">CLAUDE.md</span> to the provider's tests folder — while the PowerShell build runs in a separate window.</p>
+      </div>
+    </li>
+  </ul>
+
+  <h2>Files created by Phase 2A</h2>
+  <p>These are the files that enable the AI fix pipeline in Phase 4:</p>
+  <div class="tree">
+<span class="dir">{drivers.path}/Release/projects/ProviderExchange_jdbc/</span>
+└── <span class="file">ProviderExchange_jdbc.ipr</span>        <span class="note">← IntelliJ project (opened automatically)</span>
+
+<span class="dir">{drivers.path}/ProviderExchange/tests/</span>
+└── <span class="gen">CLAUDE.md</span>                            <span class="note">← Single self-contained AI instruction file</span>
+                                         <span class="note">   Provider context + full pipeline inlined</span>
+                                         <span class="note">   Works with Claude Code, GitHub Copilot, any AI agent</span>
+
+<span class="dir">IntelliJ test history (after running Shift+F10):</span>
+<span class="new">C:\Users\NiteshSingh\AppData\Local\JetBrains\IdeaIC2025.2\testHistory\ProviderExchange&lt;hash&gt;\*.xml</span>
+</div>
+
+  <h2>AI files — purpose &amp; how to use</h2>
+  <p>Phase 2A writes one file per provider. That single <span class="inline-code">CLAUDE.md</span> contains everything an AI agent needs to fix the tests — no external skill files, no separate pipeline file.</p>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr><th>File</th><th>Read by</th><th>When</th><th>What it contains</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="inline-code">CLAUDE.md</span></td>
+          <td>Claude Code (auto-loaded)<br>GitHub Copilot (attach or open)<br>Any AI agent</td>
+          <td>"fix the failing tests" — or on project open in Claude Code</td>
+          <td>Provider context (name, edition, version, all absolute paths) + full fix pipeline inlined (Universal Fix-Flow, IsArray, ColumnCapabilities, IUD, Jira template). Completely self-contained.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>How it works</h3>
+  <div class="callout callout-info" style="margin-bottom:0">
+    <span class="callout-label">Dependency flow</span>
+    <div class="tree" style="margin-top:8px;font-size:12.5px">
+You type: <span class="str">"fix the failing tests"</span>  <span class="note">(in Claude Code, Copilot, or any AI agent)</span>
+        │
+        ▼
+Agent reads <span class="gen">CLAUDE.md</span>  <span class="note">(single self-contained file)</span>
+        │
+        ├── Provider Context: name, edition, version, all absolute paths
+        │
+        ├──► Phase 1: Root Cause Analysis
+        │         git log → find breaking PR/commit
+        │
+        ├──► Phase 2: Fix Failing Tests
+        │         reads IntelliJ XML test history
+        │         fix rules inlined in CLAUDE.md
+        │         classifies: IsArray / ColumnCapabilities / IUD / generic
+        │         edits Java test files <span class="note">(Java 1.6 only)</span>, verifies
+        │
+        └──► Phase 3: Jira Ticket Generation
+                  builds ticket from pipeline data
+                  saves ──► <span class="new">Downloads\jira-ticket-&lt;Provider&gt;-&lt;date&gt;.txt</span>
+    </div>
+  </div>
+
+  <div class="callout" style="margin-top:12px">
+    <span class="callout-label">Updating the fix rules</span>
+    Edit the master copy in <span class="inline-code">Build&amp;TestFailure\skills\SKILL.md</span>, then re-run <strong>Provider Setup</strong> for the affected provider. <span class="inline-code">CLAUDE.md</span> will be regenerated with the updated content inlined. Full technical reference: <span class="inline-code">docs/AGENTS.md § 14</span>.
+  </div>
+
+  <h2>Phase 2 — Run tests with AI fix (superseded: the old "Run and fix" loop)</h2>
+  <h3>Command</h3>
+  <pre><code><span class="kw">powershell</span> <span class="fn">-File</span> scripts\RunAndFix.ps1</code></pre>
+
+  <p>Enter the short provider name (e.g. <span class="inline-code">Exchange</span>, <span class="inline-code">Okta</span>) when prompted. The loop then:</p>
+  <ul class="steps">
+    <li>
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <strong>Runs tests</strong> via <span class="inline-code">run-tests.ps1 -Provider &lt;Name&gt;</span>
+        <p>Streams live output to console with a <span class="inline-code">| </span> prefix.</p>
+      </div>
+    </li>
+    <li>
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <strong>Parses JUnit output</strong>
+        <p>Extracts total / passed / failures / errors and prints a summary table per iteration.</p>
+      </div>
+    </li>
+    <li>
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <strong>Prompts</strong>: type <span class="inline-code">r</span> to re-run after fixing, or <span class="inline-code">q</span> to quit.
+        <p>Repeats until all tests pass or you quit.</p>
+      </div>
+    </li>
+  </ul>
+
+  <h2>Troubleshooting</h2>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Problem</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td>Popup doesn't appear</td><td>Another dialog may be blocking — the popup uses always-on-top</td></tr>
+        <tr><td>SVN not recognized</td><td>Install TortoiseSVN or set <span class="inline-code">svn.executable.path</span> in config</td></tr>
+        <tr><td><span class="inline-code">.ipr</span> not found with "Open Existing"</td><td>Auto-falls back to full setup — runs the build instead</td></tr>
+        <tr><td>IntelliJ doesn't open</td><td>Set <span class="inline-code">intellij.path</span> in <span class="inline-code">config.properties</span> to the full path of <span class="inline-code">idea64.exe</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="page-nav">
+    <button class="btn" onclick="showPageIdx(1)">← Phase 1</button>
+    <button class="btn btn-primary" onclick="showPageIdx(3)">Phase 3 — Root Cause →</button>
+  </div>
+</div>
+
+
+<!-- ══════════════════════ PAGE 3 — PHASE 3 ══════════════════════ -->
+<div class="page" id="page-3">
+  <div class="page-header">
+    <span class="phase-tag" style="background:rgba(188,140,255,0.15);color:#bc8cff;border:1px solid rgba(188,140,255,0.3);">Phase 3</span>
+    <h1>Root Cause Analysis</h1>
+    <p class="page-subtitle">Runs <code>git log</code> on the drivers repo to find recently merged PRs, maps them to failing providers, and generates a confidence-scored HTML report showing which PR likely broke which tests.</p>
+  </div>
+
+  <h2>Commands</h2>
+  <pre><code><span class="cm"># Build JAR + open popup + generate report</span>
+<span class="kw">powershell</span> <span class="fn">-File</span> scripts\RootCauseAnalysis.ps1
+
+<span class="cm"># Skip Maven build (use already-built JAR — always use this after Phase 1 or 2)</span>
+<span class="kw">powershell</span> <span class="fn">-File</span> scripts\RootCauseAnalysis.ps1 <span class="fn">-SkipBuild</span></code></pre>
+
+  <div class="callout callout-tip">
+    <span class="callout-label">Best practice</span>
+    Always use <span class="inline-code">-SkipBuild</span> when running Phase 3 after Phase 1 or 2 in the same session — the JAR was already built and there's no need to rebuild it.
+  </div>
+
+  <h2>The popup dialog</h2>
+  <p>A Swing popup asks for:</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Field</th><th>What to enter</th><th>Tip</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Start Date</strong></td><td>Date the test first started failing, minus 16 days</td><td>Go back 2–3 weeks to catch the offending PR</td></tr>
+        <tr><td><strong>End Date</strong></td><td>Today</td><td>Default</td></tr>
+        <tr><td><strong>Failing Providers</strong></td><td><span class="inline-code">Exchange, Teams, Okta</span></td><td>Optional — leave empty to show all merged PRs in the range</td></tr>
+        <tr><td><strong>Drivers Path</strong></td><td>Auto-filled from <span class="inline-code">config.properties</span></td><td>Editable per-run if needed</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>What it does — step by step</h2>
+  <ul class="steps">
+    <li>
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <strong>Run git log</strong>
+        <p>Searches the <span class="inline-code">drivers.path</span> repo for commits with "Merged PR" in the message within your date range. No API calls — purely local.</p>
+      </div>
+    </li>
+    <li>
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <strong>Extract PR info</strong>
+        <p>Parses each commit message: <span class="inline-code">Merged PR NNN: [DRIVERS-NNN]: Description</span> → extracts PR number, Jira key, description, author, commit date.</p>
+      </div>
+    </li>
+    <li>
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <strong>Map PRs to providers</strong>
+        <p>Searches PR description and Jira keys against provider names using multiple strategies: raw name, split words, prefixed (<span class="inline-code">ProviderExchange</span>), and joined forms.</p>
+      </div>
+    </li>
+    <li>
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <strong>Score confidence</strong>
+        <p>Each match gets a confidence score (see below). Filters by your specified failing providers if you entered any.</p>
+      </div>
+    </li>
+    <li>
+      <div class="step-num">5</div>
+      <div class="step-body">
+        <strong>Render report &amp; open browser</strong>
+        <p>Writes <span class="inline-code">reports\root-cause-analysis-report.html</span> — separate file, never touches the Phase 1 report.</p>
+      </div>
+    </li>
+  </ul>
+
+  <h2>Confidence score</h2>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Score</th><th>Meaning</th><th>Action</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="badge badge-red">80–90%</span></td>
+          <td>PR title <strong>and</strong> Jira key both match provider name</td>
+          <td>Very likely root cause — investigate this PR first</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-yellow">50–70%</span></td>
+          <td>Weak text match only (description mentions provider name)</td>
+          <td>Worth checking — may be an indirect cause</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-blue">10–30%</span></td>
+          <td>No matching PR found in the date window</td>
+          <td>Failure likely started before your date range — widen the window</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Output files</h2>
+  <div class="card">
+    <strong>reports\root-cause-analysis-report.html</strong>
+    <p style="margin:6px 0 0;color:var(--muted)">
+      Columns: PR # (clickable Azure DevOps link) | Commit Date | Merge Date | Description | Jira Key | Impact Area | Confidence % | Affected Providers.
+      <br>Author filtering: PRs from authors in <span class="inline-code">config\pr-ignore-authors.txt</span> are excluded.
+    </p>
+  </div>
+
+  <h2>Configuration files used</h2>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>File</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><span class="inline-code">config\config.properties</span></td><td>Reads <span class="inline-code">drivers.path</span> — the git repo to run <span class="inline-code">git log</span> in</td></tr>
+        <tr><td><span class="inline-code">config\pr-ignore-authors.txt</span></td><td>PR authors to exclude (bots, automation accounts) — one per line</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Troubleshooting</h2>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Problem</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td>git log returns 0 results</td><td>Verify <span class="inline-code">drivers.path</span> in <span class="inline-code">config.properties</span> points to a valid git repo with merged PR commits</td></tr>
+        <tr><td>No PRs match my provider</td><td>Widen the date range; try leaving "Failing Providers" empty to see all PRs</td></tr>
+        <tr><td>Wrong PRs showing as matches</td><td>Add bot/automation authors to <span class="inline-code">pr-ignore-authors.txt</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="page-nav">
+    <button class="btn" onclick="showPageIdx(2)">← Phase 2</button>
+    <button class="btn btn-primary" onclick="showPageIdx(4)">Phase 4 — Fix Failing Tests →</button>
+  </div>
+</div>
+
+
+<!-- ══════════════════════ PAGE 4 — PHASE 4 ══════════════════════ -->
+<div class="page" id="page-4">
+  <div class="page-header">
+    <span class="phase-tag" style="background:rgba(248,81,73,0.15);color:#f85149;border:1px solid rgba(248,81,73,0.3);">Phase 4</span>
+    <h1>Fix Failing Tests — AI Pipeline</h1>
+    <p class="page-subtitle">
+      The AI agent reads the IntelliJ test history XML, identifies root cause, fixes assertion mismatches, iterates until all tests pass, then automatically saves the Jira ticket to Downloads.
+      You can run this two ways: with a custom IntelliJ agent, or without one.
+    </p>
+  </div>
+
+  <h2>How the full fix pipeline works</h2>
+  <div class="flow"><span class="fa">STEP 1 — Discover failing tests + failure start date</span>
+  <span class="fb">User command</span>  →  parse date from  <span class="str">"fix the failing tests (2026-06-04 (6 days ago))"</span>
+  <span class="fb">OR  cdatabuildrep.azurewebsites.net/Product?provider=...&amp;version=26&amp;date=TODAY</span>
+        config\config.properties  →  build version  →  construct URL automatically
+        fetch page  →  failureStartDate, daysFailingCount
+  <span class="fb">OR  reports\providers-report.html</span>  →  Failure Started cell  (offline fallback)
+  <span class="fe">If none of the above → agent asks user to provide the date</span>
+
+  <span class="fb">%LOCALAPPDATA%\JetBrains\IdeaIC2025.2\testHistory\ProviderExchange&lt;hash&gt;\*.xml</span>
+        → failing tests, assertion diffs, stack frames
+        → classify: <span class="fd">IsArray</span> / <span class="fd">ColumnCapabilities</span> / <span class="fd">IUD</span> / <span class="fd">Other</span>
+
+<span class="fa">STEP 2 — Root cause (git log)</span>
+  git log  →  expanding windows centred on failureStartDate
+  Window 0: ±2 days  →  Window 1–3: 10-day steps back  →  Window 4: up to 62 days back
+  Stop at first candidate PR touching  <span class="fd">Provider/scripts/*.rsd</span>  or platform paths
+
+<span class="fa">STEP 3 — Deep-dive on candidate PR</span>
+  Jira MCP    → ticket summary, description, acceptance criteria
+  Azure MCP   → PR changed files, actual diff (which RSD attribute changed)
+  git show    → fallback if MCP unavailable
+
+<span class="fa">STEP 4 — Pick fix strategy (rules in CLAUDE.md)</span>
+  <span class="fd">IsArray failure</span>       → Fix IsArray section
+  <span class="fd">ColumnCapabilities</span>    → Fix ColumnCapabilities (bitmask formula)
+  <span class="fd">IUD flags</span>             → check RSD for POST / MERGE / DELETE operations
+  <span class="fd">Other assertion</span>       → Universal Fix-Flow
+
+<span class="fa">STEP 5 — Fix loop (repeats until 0 failures)</span>
+  Read failing test + stack frame
+  Read relevant  scripts\*.rsd  (column attributes)
+  <span class="fc">Edit test file directly</span>  (no scripts — direct file edits)
+  → Tell user to re-run IntelliJ tests (Shift+F10)
+  → Auto-read latest XML from testHistory folder
+  Repeat until &lt;test status="failed"&gt; count = 0
+
+<span class="fa">STEP 6 — Jira ticket draft</span>
+  uses Jira template + failureStartDate / daysFailingCount from Step 1
+  fills: DRIVERS project / Bug type / root cause PR / old→new assertions / files edited
+  → <span class="fc">Ticket auto-saved</span> to C:\Users\NiteshSingh\Downloads\jira-ticket-&lt;Provider&gt;-&lt;date&gt;.txt
+  Say <span class="fc">"create it"</span> to file via Jira API instead</div>
+
+  <h2>Fix categories — what the agent looks for</h2>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Category</th><th>What it means</th><th>How the agent fixes it</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>IsArray</strong></td>
+          <td>A column's <span class="inline-code">other:isArray="true"</span> attribute was added/changed in the RSD file, but the test still asserts <span class="inline-code">"false"</span></td>
+          <td>Maps test name → RSD file, reads array columns, flips <span class="inline-code">"false"</span> to <span class="inline-code">"true"</span> for matching columns</td>
+        </tr>
+        <tr>
+          <td><strong>ColumnCapabilities</strong></td>
+          <td>The bitmask integer was computed wrong because <span class="inline-code">isInsertable</span>, <span class="inline-code">isUpdateable</span>, or <span class="inline-code">isRequired</span> attributes changed in the RSD</td>
+          <td>Recomputes the bitmask (<span class="inline-code">isInsertable×2 + isRequired×1 + isUpdateable×4</span>) per column, updates all assertions</td>
+        </tr>
+        <tr>
+          <td><strong>IsInsertable / IsUpdateable / IsDeletable</strong></td>
+          <td>A platform change now sets operation flags to explicit <span class="inline-code">false</span> when the HTTP operation is not defined in the RSD (was <span class="inline-code">NULL</span> before)</td>
+          <td>Checks which operations (<span class="inline-code">POST</span>, <span class="inline-code">MERGE/PUT</span>, <span class="inline-code">DELETE</span>) are defined in the RSD, updates assertions accordingly</td>
+        </tr>
+        <tr>
+          <td><strong>Generic / Other</strong></td>
+          <td>Any other assertion mismatch not covered above</td>
+          <td>Applies Universal Fix-Flow: trace value back to source (RSD / Java constant), judge expected change vs bug, fix accordingly. Documents the new pattern in <span class="inline-code">CLAUDE.md</span> under Discovered Patterns.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout callout-warn">
+    <span class="callout-label">Golden rule</span>
+    The agent never changes SQL queries inside offline tests. The query is the contract. If the query is wrong, there is a real code bug — the agent fixes the RSD or Java source, not the query.
+  </div>
+
+  <hr style="border:none;border-top:1px solid var(--border);margin:32px 0"/>
+
+  <h2>Option A — Using the IntelliJ custom agent <span class="badge badge-green" style="font-size:11px;vertical-align:middle;margin-left:6px">Recommended</span></h2>
+  <p>Create a reusable agent in IntelliJ AI Assistant. Once created, just type a single prompt and the full pipeline runs automatically.</p>
+
+  <h3>Step 1 — Open the Agents settings</h3>
+  <p>In IntelliJ: <strong>Settings → (AI section) → Agents → Custom Agents → + Create</strong></p>
+
+  <h3>Step 2 — Fill in the agent form</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Field</th><th>Value to enter</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Name</strong></td>
+          <td><span class="inline-code">test-fix-pipeline</span></td>
+        </tr>
+        <tr>
+          <td><strong>Description</strong></td>
+          <td><span class="inline-code">End-to-end pipeline: Root Cause → Fix Failing Tests → Jira Ticket for CData provider repos</span></td>
+        </tr>
+        <tr>
+          <td><strong>System Prompt / Instructions</strong></td>
+          <td>Copy the body of <span class="inline-code">.claude\agents\test-fix-pipeline.md</span> — everything after the second <span class="inline-code">---</span> line (skip the frontmatter)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Step 3 — Copy the system prompt</h3>
+  <p>Run this in a PowerShell terminal at the project root to extract just the body (skipping frontmatter) and copy it to your clipboard:</p>
+  <pre><code><span class="kw">(Get-Content</span> <span class="str">".claude\agents\test-fix-pipeline.md"</span> <span class="fn">-Raw</span><span class="kw">)</span> <span class="fn">-replace</span> <span class="str">'(?s)^---.*?---\s*'</span>, <span class="str">''</span> <span class="fn">| Set-Clipboard</span>
+<span class="cm"># Then paste (Ctrl+V) into the System Prompt field in IntelliJ</span></code></pre>
+
+  <h3>Step 4 — Save the agent and use it</h3>
+  <p>Click Save. Now open the AI chat panel in IntelliJ, select the <span class="inline-code">test-fix-pipeline</span> agent, and type:</p>
+  <pre><code><span class="str">Fix ProviderExchange</span>
+<span class="cm"># or</span>
+<span class="str">Fix failing tests</span></code></pre>
+
+  <p>The agent runs all three phases end-to-end without asking for confirmation:</p>
+  <ol style="color:#c9d1d9;margin:8px 0 16px;padding-left:20px;line-height:2">
+    <li>Reads test history XML → finds failing tests</li>
+    <li>Pinpoints the root cause PR via git log + Jira/Azure MCP</li>
+    <li>Applies fix (IsArray / ColumnCapabilities / etc.)</li>
+    <li>Tells you to press <strong>Shift+F10</strong>, re-reads XML, repeats until 0 failures</li>
+    <li>Outputs a complete Jira ticket — say <span class="inline-code">create it</span> to file via API</li>
+  </ol>
+
+  <div class="callout callout-tip">
+    <span class="callout-label">Keeping agents in sync</span>
+    The IntelliJ agent and the Claude Code CLI agent share the same system prompt from <span class="inline-code">.claude\agents\test-fix-pipeline.md</span>.
+    Whenever you update the <span class="inline-code">.md</span> file, re-run the PowerShell command above and re-paste into IntelliJ to keep them in sync.
+  </div>
+
+  <hr style="border:none;border-top:1px solid var(--border);margin:32px 0"/>
+
+  <h2>Option B — Without creating an IntelliJ agent</h2>
+  <p>You can run the same pipeline using Claude Code CLI directly, without any IntelliJ setup.</p>
+
+  <h3>Using Claude Code CLI (terminal)</h3>
+  <p>Open a terminal in the provider's tests folder (the one with the <span class="inline-code">CLAUDE.md</span> that Phase 2A created), then run:</p>
+  <pre><code><span class="cm"># Navigate to the provider tests folder (created by Phase 2A)</span>
+<span class="kw">cd</span> <span class="str">C:\Dev\v25\drivers\ProviderExchange\tests</span>
+
+<span class="cm"># Start Claude Code CLI</span>
+<span class="kw">claude</span>
+
+<span class="cm"># Then type in the Claude Code chat:</span>
+<span class="str">Fix failing tests</span>
+<span class="cm"># or invoke the agent directly:</span>
+<span class="str">Use the test-fix-pipeline agent to fix ProviderExchange</span></code></pre>
+
+  <p>Claude Code automatically reads <span class="inline-code">.claude\agents\test-fix-pipeline.md</span> from the QA workspace and runs the full pipeline.</p>
+
+  <h3>Using GitHub Copilot in VS Code</h3>
+  <p>Open the provider's <span class="inline-code">tests</span> folder in VS Code (the one Phase 2A set up), attach or open <span class="inline-code">CLAUDE.md</span>, then in Copilot Chat:</p>
+  <pre><code><span class="str">Fix ProviderExchange</span></code></pre>
+  <p>Copilot reads <span class="inline-code">CLAUDE.md</span> (placed there by Phase 2A) and runs the full pipeline.</p>
+
+  <h3>Comparison — which option to use?</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th></th><th>IntelliJ Custom Agent</th><th>Claude Code CLI</th><th>VS Code Copilot</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Setup required</strong></td>
+          <td>One-time: paste system prompt in Settings</td>
+          <td>None — runs from any terminal</td>
+          <td>None — Phase 2A already set it up</td>
+        </tr>
+        <tr>
+          <td><strong>Where to run</strong></td>
+          <td>IntelliJ AI Chat panel</td>
+          <td>PowerShell / terminal</td>
+          <td>VS Code Copilot Chat</td>
+        </tr>
+        <tr>
+          <td><strong>Jira API support</strong></td>
+          <td><span class="badge badge-green">Full (MCP)</span></td>
+          <td><span class="badge badge-green">Full (MCP)</span></td>
+          <td><span class="badge badge-yellow">Partial</span></td>
+        </tr>
+        <tr>
+          <td><strong>Best for</strong></td>
+          <td>Daily use, stays inside IntelliJ</td>
+          <td>Scripting, automation, CI</td>
+          <td>If you prefer VS Code</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <hr style="border:none;border-top:1px solid var(--border);margin:32px 0"/>
+
+  <h2>Full lifecycle — the QA morning routine</h2>
+  <div class="flow"><span class="hdr">Morning: detect what's broken</span>
+  <span class="kw">powershell -File scripts\GenerateProvidersReport.ps1</span>
+  → <span class="fc">reports\providers-report.html</span>  opens in browser
+  → Look for <span class="fe">Pickup Priority-N</span> rows (red — nobody working on them yet)
+
+<span class="hdr">Set up the chosen provider (e.g. Exchange)</span>
+  <span class="kw">powershell -File scripts\RunProviderSetup.ps1</span>  → enter "Exchange", jdbc
+  → git pull + svn update + make + tcl + IntelliJ opens
+  → CLAUDE.md written to 2 locations in the provider project
+
+<span class="hdr">Run tests in IntelliJ</span>
+  Press <span class="fd">Shift+F10</span>  inside the ProviderExchange_jdbc project
+  → Test results written to testHistory\ProviderExchange&lt;hash&gt;\*.xml
+
+<span class="hdr">Find the root cause PR</span>
+  <span class="kw">powershell -File scripts\RootCauseAnalysis.ps1 -SkipBuild</span>
+  → Date range: [failureStartDate − 16 days] to today, provider: Exchange
+  → <span class="fc">reports\root-cause-analysis-report.html</span>  opens in browser
+  → Look for 80-90% confidence entries
+
+<span class="hdr">Fix the tests (AI pipeline)</span>
+  IntelliJ:  select <span class="fd">test-fix-pipeline</span> agent → "Fix ProviderExchange"
+  OR
+  Claude Code:  cd to provider tests folder → <span class="kw">claude</span> → "Fix failing tests"
+
+  Agent iterates automatically:
+    Read XML → fix assertion → Shift+F10 → read XML → repeat → 0 failures
+
+<span class="hdr">File the Jira ticket</span>
+  Agent auto-saves ticket to C:\Users\NiteshSingh\Downloads\jira-ticket-&lt;Provider&gt;-&lt;date&gt;.txt
+  Say <span class="fc">"create it"</span> to file it via Jira API instead</div>
+
+  <div class="page-nav">
+    <button class="btn" onclick="showPageIdx(3)">← Phase 3</button>
+    <button class="btn btn-primary" onclick="showPageIdx(0)">↑ Back to Overview</button>
+  </div>
+</div>
+
+</main>
+
+<script>
+  var pages = document.querySelectorAll('.page');
+  var links  = document.querySelectorAll('.sidebar a');
+
+  function showPage(idx, el) {
+    pages.forEach(function(p){ p.classList.remove('active'); });
+    links.forEach(function(a){ a.classList.remove('active'); });
+    pages[idx].classList.add('active');
+    if(el) el.classList.add('active');
+    window.scrollTo(0, 0);
+    return false;
+  }
+
+  function showPageIdx(idx) {
+    showPage(idx, links[idx]);
+  }
+</script>
+</body>
+</html>

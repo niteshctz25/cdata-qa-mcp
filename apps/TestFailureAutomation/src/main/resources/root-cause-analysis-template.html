@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Root Cause Analysis — Phase 3</title>
+  <style>
+    :root {
+      --bg:        #f1f5f9;
+      --surface:   #ffffff;
+      --surface2:  #f8fafc;
+      --border:    #e2e8f0;
+      --text:      #1e293b;
+      --text-dim:  #64748b;
+      --accent:    #6366f1;
+      --accent2:   #4f46e5;
+      --success:   #059669;
+      --danger:    #dc2626;
+      --warning:   #d97706;
+      --stripe:    rgba(99,102,241,0.04);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg); color: var(--text);
+      min-height: 100vh; padding: 24px 16px;
+    }
+
+    /* ── Top nav ─────────────────────────────────────────────── */
+    .top-nav { display:none; }
+
+    /* ── Container ───────────────────────────────────────────── */
+    .container { max-width: 1400px; margin: 0 auto; }
+
+    /* ── Header ──────────────────────────────────────────────── */
+    .header { text-align: center; margin-bottom: 24px; }
+    .header h1 { font-size: 26px; font-weight: 800; color: var(--text); }
+    .header .sub { color: var(--text-dim); font-size: 14px; margin-top: 6px; }
+    .header .credit { font-size: 12px; color: #94a3b8; margin-top: 6px; letter-spacing: 0.3px; font-weight: 500; }
+    .phase-badge {
+      display: inline-block;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      color: #fff; font-size: 11px; font-weight: 700; padding: 2px 10px;
+      border-radius: 12px; margin-right: 8px;
+    }
+
+    /* ── Stat cards ──────────────────────────────────────────── */
+    .stats { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-bottom: 28px; }
+    .stat {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px 24px; text-align: center;
+      min-width: 120px; box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    }
+    .stat .val { font-size: 26px; font-weight: 800; color: var(--accent2); }
+    .stat .lbl { font-size: 11px; color: var(--text-dim); margin-top: 4px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
+    .stat.danger .val  { color: var(--danger); }
+    .stat.success .val { color: var(--success); }
+
+    /* ── Info banner ─────────────────────────────────────────── */
+    .info-banner {
+      background: #eff6ff; border: 1px solid #bfdbfe;
+      border-radius: 10px; padding: 14px 20px;
+      color: #1e40af; font-size: 14px; margin-bottom: 28px; text-align: center;
+    }
+
+    /* ── Section ─────────────────────────────────────────────── */
+    .section { margin-bottom: 40px; }
+    .section-title {
+      font-size: 17px; font-weight: 700; color: var(--text);
+      margin-bottom: 12px; padding-bottom: 8px;
+      border-bottom: 2px solid var(--border);
+    }
+
+    /* ── Controls ────────────────────────────────────────────── */
+    .controls { display: flex; gap: 10px; margin-bottom: 12px; }
+    .search {
+      flex: 1; min-width: 200px; background: var(--surface);
+      border: 1px solid var(--border); color: var(--text);
+      padding: 9px 14px; border-radius: 8px; font-size: 13.5px; outline: none;
+      box-shadow: 0 1px 3px rgba(0,0,0,.04); transition: border-color .2s;
+    }
+    .search:focus { border-color: var(--accent); }
+
+    /* ── Table ───────────────────────────────────────────────── */
+    .table-wrap {
+      overflow-x: auto; border-radius: 10px;
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 8px rgba(0,0,0,.06);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--surface); }
+    thead th {
+      background: var(--surface2); color: var(--text-dim); font-weight: 700;
+      padding: 11px 14px; text-align: center; border-bottom: 2px solid var(--border);
+      white-space: nowrap; cursor: pointer; user-select: none; font-size: 12px;
+      text-transform: uppercase; letter-spacing: .4px;
+    }
+    thead th:hover { color: var(--accent2); }
+    tbody tr { border-bottom: 1px solid var(--border); transition: background .15s; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:nth-child(even) { background: var(--stripe); }
+    tbody tr:hover { background: #f0f4ff; }
+    tbody td { padding: 10px 14px; text-align: center; vertical-align: middle; }
+    .row-num { color: var(--text-dim); font-size: 12px; width: 36px; }
+    .provider-name strong { color: var(--text); font-size: 13.5px; }
+
+    /* ── Row highlight (matched) ─────────────────────────────── */
+    tr.row-match td:first-child { box-shadow: inset 4px 0 0 var(--accent2); }
+
+    /* ── Badges ──────────────────────────────────────────────── */
+    .badge-yes  { background: #d1fae5; color: #065f46; padding: 3px 10px; border-radius: 20px; font-size: 11.5px; font-weight: 700; }
+    .badge-no   { background: #fee2e2; color: #991b1b; padding: 3px 10px; border-radius: 20px; font-size: 11.5px; font-weight: 700; }
+    .badge-fail { background: #fef3c7; color: #92400e; padding: 3px 10px; border-radius: 20px; font-size: 11.5px; font-weight: 700; }
+    .muted      { color: var(--text-dim); font-size: 12px; }
+    .cell-v     { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+
+    /* ── PR link (visually distinct) ─────────────────────────── */
+    .pr-link {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 12px; font-weight: 700;
+      color: #ffffff; background: var(--accent2);
+      border: 1px solid var(--accent2);
+      padding: 3px 10px; border-radius: 6px;
+      text-decoration: none; transition: all .2s;
+      white-space: nowrap; cursor: pointer;
+    }
+    .pr-link:hover { background: #3730a3; border-color: #3730a3; box-shadow: 0 2px 8px rgba(79,70,229,.35); }
+
+    /* ── Jira link ───────────────────────────────────────────── */
+    .item-link {
+      display: inline-block; font-size: 11px; font-weight: 600;
+      color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe;
+      padding: 2px 8px; border-radius: 6px; text-decoration: none;
+      transition: all .2s; white-space: nowrap;
+    }
+    .item-link:hover { background: #2563eb; color: #fff; }
+
+    /* ── Confidence score badges ─────────────────────────────── */
+    .conf-high   { background: #fee2e2; color: #991b1b; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; border: 1px solid #fca5a5; }
+    .conf-medium { background: #fef3c7; color: #92400e; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; border: 1px solid #fde68a; }
+    .conf-low    { background: #d1fae5; color: #065f46; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; border: 1px solid #6ee7b7; }
+
+    /* ── Analysis cells ──────────────────────────────────────── */
+    .analysis-found { background: #fef9c3; color: #713f12; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; }
+    .analysis-none  { background: #f1f5f9; color: var(--text-dim); padding: 4px 10px; border-radius: 8px; font-size: 12px; }
+
+    /* ── Date & related badges ───────────────────────────────── */
+    .date-badge    { background: #ede9fe; color: #5b21b6; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-family: monospace; }
+    .merged-badge  { background: #dbeafe; color: #1e40af; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-family: monospace; }
+    .related-badge { background: #fff7ed; color: #c2410c; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+
+    .desc-cell { text-align: left; max-width: 300px; word-break: break-word; color: var(--text-dim); font-size: 12.5px; }
+    .author-tag { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; padding: 2px 8px; border-radius: 6px; font-size: 11.5px; white-space: nowrap; }
+    .sort-icon { font-size: 10px; opacity: .4; }
+    .hidden    { display: none !important; }
+
+    /* ── Impact area badges ──────────────────────────────────── */
+    .impact-core         { background: #fee2e2; color: #991b1b; padding: 3px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 700; border: 1px solid #fca5a5; }
+    .impact-execmodel    { background: #ffedd5; color: #9a3412; padding: 3px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 700; border: 1px solid #fdba74; }
+    .impact-providerbase { background: #fef3c7; color: #92400e; padding: 3px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 700; border: 1px solid #fde68a; }
+    .impact-provider     { background: #d1fae5; color: #065f46; padding: 3px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 700; border: 1px solid #6ee7b7; }
+    .impact-provider-specific { background: #dbeafe; color: #1e40af; padding: 3px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 700; border: 1px solid #93c5fd; white-space: nowrap; }
+    .impact-driver       { background: #ede9fe; color: #5b21b6; padding: 3px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 700; border: 1px solid #c4b5fd; }
+    .impact-cis          { background: #fdf4ff; color: #86198f; padding: 3px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 700; border: 1px solid #e879f9; }
+    .impact-tools        { background: #f0fdf4; color: #166534; padding: 3px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 600; border: 1px solid #86efac; }
+    .impact-other        { background: #f1f5f9; color: var(--text-dim); padding: 3px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 600; border: 1px solid var(--border); }
+    .impact-unknown      { background: #f1f5f9; color: var(--text-dim); padding: 3px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 600; border: 1px solid var(--border); }
+
+    /* ── PR Detail Modal ─────────────────────────────────────── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(15,23,42,.55); backdrop-filter: blur(4px);
+      z-index: 1000; justify-content: center; align-items: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--surface); border-radius: 16px;
+      box-shadow: 0 25px 50px rgba(0,0,0,.25);
+      width: 90%; max-width: 820px; max-height: 85vh;
+      display: flex; flex-direction: column; overflow: hidden;
+      animation: modalIn .2s ease-out;
+    }
+    @keyframes modalIn { from { transform: translateY(20px) scale(.97); opacity:0; } to { transform: none; opacity:1; } }
+    .modal-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 24px 16px; border-bottom: 1px solid var(--border);
+    }
+    .modal-header h2 { font-size: 18px; font-weight: 800; color: var(--text); }
+    .modal-close {
+      background: none; border: none; font-size: 22px; color: var(--text-dim);
+      cursor: pointer; padding: 4px 8px; border-radius: 6px; transition: all .15s;
+    }
+    .modal-close:hover { background: #fee2e2; color: #dc2626; }
+    .modal-body { padding: 20px 24px; overflow-y: auto; flex: 1; }
+    .modal-footer {
+      padding: 14px 24px; border-top: 1px solid var(--border);
+      display: flex; gap: 10px; justify-content: flex-end;
+    }
+    .modal-btn {
+      padding: 8px 18px; border-radius: 8px; font-size: 13px; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--border); transition: all .15s;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .modal-btn-primary { background: var(--accent2); color: #fff; border-color: var(--accent2); }
+    .modal-btn-primary:hover { background: #3730a3; }
+    .modal-btn-secondary { background: var(--surface); color: var(--text); }
+    .modal-btn-secondary:hover { background: var(--surface2); }
+
+    /* Modal info grid */
+    .modal-info { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+    .modal-info-item { display: flex; flex-direction: column; gap: 2px; }
+    .modal-info-label { font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: .4px; }
+    .modal-info-value { font-size: 13px; color: var(--text); }
+
+    /* Modal description */
+    .modal-desc {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 18px; margin-bottom: 20px;
+      font-size: 13.5px; line-height: 1.6; color: var(--text);
+    }
+
+    /* File tree */
+    .file-section-title {
+      font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 8px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .file-count { font-size: 12px; font-weight: 600; color: var(--text-dim); }
+    .file-filter {
+      width: 100%; background: var(--surface); border: 1px solid var(--border);
+      padding: 8px 12px; border-radius: 8px; font-size: 12.5px; outline: none;
+      margin-bottom: 10px; transition: border-color .2s;
+    }
+    .file-filter:focus { border-color: var(--accent); }
+    .file-tree {
+      max-height: 300px; overflow-y: auto; border: 1px solid var(--border);
+      border-radius: 10px; background: #f8fafc;
+    }
+    .file-group { border-bottom: 1px solid var(--border); }
+    .file-group:last-child { border-bottom: none; }
+    .file-group-header {
+      padding: 8px 14px; font-size: 12px; font-weight: 700;
+      color: var(--accent2); background: rgba(99,102,241,.06);
+      cursor: pointer; user-select: none; display: flex; align-items: center; gap: 6px;
+    }
+    .file-group-header:hover { background: rgba(99,102,241,.1); }
+    .file-group-header .toggle { font-size: 10px; transition: transform .15s; }
+    .file-group-header.collapsed .toggle { transform: rotate(-90deg); }
+    .file-item {
+      padding: 4px 14px 4px 28px; font-size: 12px; font-family: 'Cascadia Code', 'Consolas', monospace;
+      color: var(--text-dim); border-top: 1px solid rgba(0,0,0,.04);
+      word-break: break-all;
+    }
+    .file-item.highlight { background: #fef3c7; color: #92400e; font-weight: 600; }
+    .no-files { padding: 16px; text-align: center; color: var(--text-dim); font-size: 13px; }
+
+    /* ── Footer ──────────────────────────────────────────────── */
+    .footer {
+      text-align: center; margin-top: 28px; padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 12px; color: var(--text-dim);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- Top navigation (hidden) -->
+    <div class="top-nav"></div>
+
+    <!-- Header -->
+    <div class="header">
+      <h1>&#x1F50E; Root Cause Analysis Report</h1>
+      <div class="credit">Nitesh Singh &middot; QA Engineering &middot; CData Software &middot; {{MONTH_YEAR}}</div>
+      <div class="sub">{{START_DATE}} &rarr; {{END_DATE}} &nbsp;&middot;&nbsp; Generated: {{TIMESTAMP}}</div>
+    </div>
+
+    <!-- Stat cards -->
+    <div class="stats">
+      <div class="stat">
+        <div class="val">{{TOTAL_PRS}}</div>
+        <div class="lbl">Merged PRs Found</div>
+      </div>
+      <div class="stat danger">
+        <div class="val">{{TOTAL_PROVIDERS}}</div>
+        <div class="lbl">Providers Analyzed</div>
+      </div>
+      <div class="stat success">
+        <div class="val">{{MATCHED_COUNT}}</div>
+        <div class="lbl">Matched to PR</div>
+      </div>
+      <div class="stat">
+        <div class="val" style="font-size:20px;">{{VERSION}}</div>
+        <div class="lbl">Build Version</div>
+      </div>
+      <div class="stat">
+        <div class="val" style="font-size:16px;">{{START_DATE}}</div>
+        <div class="lbl">From Date</div>
+      </div>
+      <div class="stat">
+        <div class="val" style="font-size:16px;">{{END_DATE}}</div>
+        <div class="lbl">To Date</div>
+      </div>
+    </div>
+
+    <!-- Provider section or info banner -->
+    {{PROVIDER_SECTION}}
+
+    <!-- All PRs section -->
+    {{PR_SECTION}}
+
+    <div class="footer">
+      Phase-3 Root Cause Analysis &middot; {{TIMESTAMP}}
+    </div>
+  </div>
+
+  <!-- PR Detail Modal -->
+  <div class="modal-overlay" id="prModal" onclick="if(event.target===this)closePrModal()">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">PR Details</h2>
+        <button class="modal-close" onclick="closePrModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer">
+        <button class="modal-btn modal-btn-secondary" onclick="closePrModal()">Close</button>
+        <a class="modal-btn modal-btn-primary" id="modalAzureLink" href="#" target="_blank">&#x1F517; View on Azure DevOps</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ── PR data store (embedded at build time) ────────────────
+    const prData = {{PR_DATA_JSON}};
+
+    // ── Impact area classification for file paths ─────────────
+    function classifyFile(f) {
+      const fl = f.toLowerCase().replace(/\\\\/g, '/');
+      if (fl.includes('code/provider/core/') || fl.includes('/rsb/') || fl.includes('core/rsb') || fl.includes('code/core/')) return 'Core';
+      if (fl.includes('code/provider/exec/')) return 'ExecModel';
+      if (fl.startsWith('providerbase/') || fl.includes('/providerbase/')) return 'ProviderBase';
+      if (fl.startsWith('code/provider/') || fl.includes('/provider')) return 'Provider';
+      if (/^provider[a-z0-9]./.test(fl)) return 'Provider';
+      if (fl.includes('code/driver/') || fl.includes('/driver/jdbc') || fl.includes('/driver/odbc') || fl.includes('jdbcwrapper') || fl.includes('odbcwrapper')) return 'Driver';
+      if (fl.includes('code/cis/') || fl.includes('/cis/') || fl.includes('cispackage')) return 'CIS';
+      if (fl.includes('code/tools/') || fl.endsWith('.tcl') || fl.includes('makefile')) return 'Tools';
+      return 'Other';
+    }
+
+    // ── Extract specific provider name from a file path ───────
+    function extractProviderFromPath(f) {
+      const norm = f.replace(/\\\\/g, '/');
+      const m = norm.match(/^Provider([A-Z0-9][^/\\\\]*)[/\\\\]/i);
+      if (m && m[1].toLowerCase() !== 'base') return m[1];
+      return null;
+    }
+
+    // ── Helpers for rich summary ─────────────────────────────
+    function fileName(path) { return path.replace(/\\\\/g,'/').split('/').pop(); }
+    function fileExt(path) { const n=fileName(path); const i=n.lastIndexOf('.'); return i>=0?n.substring(i):''; }
+    function dirPath(path) { const p=path.replace(/\\\\/g,'/'); const i=p.lastIndexOf('/'); return i>=0?p.substring(0,i):''; }
+    function className(path) { const n=fileName(path); const i=n.lastIndexOf('.'); return i>=0?n.substring(0,i):n; }
+
+    function buildRichSummary(pr, groups) {
+      let parts = [];
+
+      // Title line
+      parts.push('<div style="font-size:14px;font-weight:800;color:#1e293b;margin-bottom:10px;">\\uD83D\\uDCDD PR #' + pr.prNumber + ' — Detailed Change Analysis</div>');
+
+      // Description block
+      parts.push('<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 16px;margin-bottom:14px;">');
+      parts.push('<div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;">PR Title</div>');
+      parts.push('<div style="font-size:14px;color:#1e293b;font-weight:600;line-height:1.5;">' + esc(pr.desc || 'No title available') + '</div>');
+      parts.push('</div>');
+
+      // PR description — rendered as Markdown
+      const prBodyText = (pr.body && pr.body.trim()) || (pr.azureDesc && pr.azureDesc.trim()) || '';
+      if (prBodyText.length > 0) {
+        parts.push('<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:14px 18px;margin-bottom:14px;">');
+        parts.push('<div style="font-size:11px;font-weight:700;color:#0369a1;text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px;">\\uD83D\\uDCC4 PR Description</div>');
+        parts.push('<div style="font-size:13px;color:#0c4a6e;line-height:1.7;font-family:Segoe UI,system-ui,sans-serif;">' + renderMd(prBodyText) + '</div>');
+        parts.push('</div>');
+      }
+
+      if (!prBodyText) {
+        parts.push('<div style="background:#fefce8;border:1px solid #fde68a;border-radius:8px;padding:10px 16px;margin-bottom:14px;font-size:12.5px;color:#854d0e;">');
+        parts.push('\\u2139\\uFE0F PR description body not available. <a href="' + esc(pr.url) + '" target="_blank" style="color:#2563eb;font-weight:600;">View full PR on Azure DevOps \\u2197\\uFE0F</a> for complete description and discussion.');
+        parts.push('</div>');
+      }
+
+      // Jira ticket details (from Jira REST API)
+      if (pr.jira && pr.jira.length > 0) {
+        const hasDetails = pr.jiraDetails && Object.keys(pr.jiraDetails).length > 0;
+        parts.push('<div style="background:#ede9fe;border:1px solid #c4b5fd;border-radius:8px;padding:12px 16px;margin-bottom:14px;">');
+        parts.push('<div style="font-size:11px;font-weight:700;color:#5b21b6;text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;">\\uD83C\\uDFAB Linked Jira Tickets</div>');
+        pr.jira.forEach(k => {
+          const detail = hasDetails ? pr.jiraDetails[k] : null;
+          parts.push('<div style="margin-bottom:10px;background:rgba(255,255,255,0.6);border-radius:6px;padding:10px 12px;">');
+          parts.push('<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">');
+          parts.push('<a class="item-link" href="https://cdatajira.atlassian.net/browse/' + k + '" target="_blank">' + k + '</a>');
+          if (detail && detail.status) {
+            const statusColor = detail.status.toLowerCase().includes('progress') ? '#d97706'
+              : detail.status.toLowerCase().includes('review') ? '#2563eb'
+              : detail.status.toLowerCase().includes('done') ? '#059669' : '#64748b';
+            parts.push('<span style="background:#fff;border:1px solid ' + statusColor + ';color:' + statusColor + ';padding:1px 8px;border-radius:12px;font-size:11px;font-weight:700;">' + esc(detail.status) + '</span>');
+          }
+          if (detail && detail.assignee) {
+            parts.push('<span style="font-size:11px;color:#7c3aed;">\\uD83D\\uDC64 ' + esc(detail.assignee) + '</span>');
+          }
+          if (detail && detail.majorVersion && detail.majorVersion.trim().length > 0) {
+            parts.push('<span style="background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;padding:1px 8px;border-radius:12px;font-size:11px;font-weight:700;">\\uD83D\\uDDC2\\uFE0F ' + esc(detail.majorVersion) + '</span>');
+          }
+          parts.push('</div>');
+          if (detail && detail.summary) {
+            parts.push('<div style="font-size:13px;font-weight:600;color:#3730a3;margin-bottom:4px;">' + esc(detail.summary) + '</div>');
+          }
+          if (detail && detail.description && detail.description.trim().length > 0) {
+            const descText = detail.description.trim();
+            const shortDesc = descText.length > 400 ? descText.substring(0, 400) + '…' : descText;
+            parts.push('<div style="font-size:12.5px;color:#4c1d95;line-height:1.6;white-space:pre-wrap;">' + esc(shortDesc) + '</div>');
+          } else if (!detail) {
+            parts.push('<div style="font-size:12px;color:#7c3aed;font-style:italic;">Jira details not fetched — configure JIRA_USERNAME and JIRA_API_TOKEN in .env</div>');
+          }
+          parts.push('</div>');
+        });
+        parts.push('</div>');
+      }
+
+      // Impact analysis narrative
+      parts.push('<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px 16px;margin-bottom:14px;">');
+      parts.push('<div style="font-size:11px;font-weight:700;color:#1e40af;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px;">\\uD83D\\uDD0E Impact Analysis</div>');
+
+      const totalFiles = pr.files ? pr.files.length : 0;
+      let narrative = '<div style="font-size:13px;color:#1e40af;line-height:1.7;">';
+
+      if (totalFiles === 0) {
+        narrative += 'No file change data available. View the PR on Azure DevOps for full diff details.';
+      } else {
+        narrative += 'This PR modified <b>' + totalFiles + ' file(s)</b> across ';
+        const areaNames = Object.keys(groups);
+        narrative += '<b>' + areaNames.length + ' area(s)</b>:';
+        narrative += '<ul style="margin:8px 0 4px 20px;padding:0;">';
+
+        if (groups['Core']) {
+          const classes = groups['Core'].map(className).filter((v,i,a)=>a.indexOf(v)===i);
+          narrative += '<li style="margin-bottom:6px;">\\u26A0\\uFE0F <b>Core/RSB Framework</b> — ' + groups['Core'].length + ' file(s) changed. ';
+          narrative += 'These are <span style="color:#dc2626;font-weight:700;">shared framework files</span> used by ALL providers. ';
+          narrative += 'Modified classes: <code style="background:#fee2e2;padding:1px 6px;border-radius:4px;font-size:12px;">' + classes.slice(0,8).join('</code>, <code style="background:#fee2e2;padding:1px 6px;border-radius:4px;font-size:12px;">') + '</code>';
+          if (classes.length > 8) narrative += ' +' + (classes.length-8) + ' more';
+          narrative += '. Any bug here could cause failures in <b>any provider</b>.</li>';
+        }
+        if (groups['ExecModel']) {
+          const classes = groups['ExecModel'].map(className).filter((v,i,a)=>a.indexOf(v)===i);
+          narrative += '<li style="margin-bottom:6px;">\\u26A0\\uFE0F <b>Execution Model</b> — ' + groups['ExecModel'].length + ' file(s) changed. ';
+          narrative += 'The exec model handles <span style="color:#ea580c;font-weight:700;">query execution, data processing, and SQL translation</span>. ';
+          narrative += 'Modified: <code style="background:#ffedd5;padding:1px 6px;border-radius:4px;font-size:12px;">' + classes.slice(0,8).join('</code>, <code style="background:#ffedd5;padding:1px 6px;border-radius:4px;font-size:12px;">') + '</code>';
+          if (classes.length > 8) narrative += ' +' + (classes.length-8) + ' more';
+          narrative += '. Changes affect <b>all providers</b>.</li>';
+        }
+        if (groups['ProviderBase']) {
+          const classes = groups['ProviderBase'].map(className).filter((v,i,a)=>a.indexOf(v)===i);
+          const dirs = groups['ProviderBase'].map(dirPath).filter((v,i,a)=>a.indexOf(v)===i);
+          narrative += '<li style="margin-bottom:6px;">\\u26A0\\uFE0F <b>ProviderBase (Shared Test Infrastructure)</b> — ' + groups['ProviderBase'].length + ' file(s) changed. ';
+          narrative += 'ProviderBase contains <span style="color:#b45309;font-weight:700;">shared test classes, scripts, and schema definitions</span>. ';
+          if (dirs.length <= 3) narrative += 'Directories: <code style="background:#fef3c7;padding:1px 6px;border-radius:4px;font-size:12px;">' + dirs.join('</code>, <code style="background:#fef3c7;padding:1px 6px;border-radius:4px;font-size:12px;">') + '</code>. ';
+          narrative += 'Modified: <code style="background:#fef3c7;padding:1px 6px;border-radius:4px;font-size:12px;">' + classes.slice(0,6).join('</code>, <code style="background:#fef3c7;padding:1px 6px;border-radius:4px;font-size:12px;">') + '</code>';
+          if (classes.length > 6) narrative += ' +' + (classes.length-6) + ' more';
+          narrative += '. These changes can break <b>test execution for all providers</b>.</li>';
+        }
+        if (groups['Provider']) {
+          const classes = groups['Provider'].map(className).filter((v,i,a)=>a.indexOf(v)===i);
+          // Extract specific provider names from top-level Provider<Name>/ folders
+          const provNames = new Set();
+          groups['Provider'].forEach(f => {
+            // First try top-level Provider<Name>/ folder name
+            const topLevel = extractProviderFromPath(f);
+            if (topLevel) {
+              provNames.add(topLevel);
+            } else {
+              // Fallback: extract from code/provider/<name>/ path
+              const fl = f.replace(/\\\\/g,'/').toLowerCase();
+              const m = fl.match(/code\/provider\/([^\/]+)\//);
+              if (m && m[1] !== 'core' && m[1] !== 'exec') provNames.add(m[1]);
+            }
+          });
+          narrative += '<li style="margin-bottom:6px;">\\u2705 <b>Provider-Specific Code</b> — ' + groups['Provider'].length + ' file(s) changed. ';
+          if (provNames.size > 0) {
+            const provArr = Array.from(provNames).slice(0, 8);
+            narrative += 'Directly affects provider(s): ' + provArr.map(p => '<code style="background:#dbeafe;color:#1e40af;padding:1px 8px;border-radius:4px;font-size:12px;font-weight:700;">' + esc(p) + '</code>').join(', ') + '. ';
+          }
+          narrative += 'Modified: <code style="background:#d1fae5;padding:1px 6px;border-radius:4px;font-size:12px;">' + classes.slice(0,8).join('</code>, <code style="background:#d1fae5;padding:1px 6px;border-radius:4px;font-size:12px;">') + '</code>';
+          if (classes.length > 8) narrative += ' +' + (classes.length-8) + ' more';
+          narrative += '. These changes are <b>scoped to the specific provider(s)</b> listed above.</li>';
+        }
+        if (groups['Other']) {
+          const exts = {};
+          groups['Other'].forEach(f => { const e = fileExt(f)||'(no ext)'; exts[e]=(exts[e]||0)+1; });
+          const extList = Object.entries(exts).sort((a,b)=>b[1]-a[1]).map(e=>e[0]+' ('+e[1]+')').join(', ');
+          narrative += '<li style="margin-bottom:6px;">\\u2139\\uFE0F <b>Other</b> — ' + groups['Other'].length + ' file(s): ' + extList + '. ';
+          narrative += 'Scripts, tools, configs, or documentation. Usually low risk.</li>';
+        }
+        if (groups['Driver']) {
+          const classes = groups['Driver'].map(className).filter((v,i,a)=>a.indexOf(v)===i);
+          narrative += '<li style="margin-bottom:6px;">\\uD83D\\uDD0C <b>JDBC/ODBC Driver Wrapper</b> — ' + groups['Driver'].length + ' file(s). ';
+          narrative += 'Changes to the JDBC or ODBC driver wrapper. May affect connection behavior across all providers. ';
+          narrative += 'Modified: <code style="background:#ede9fe;padding:1px 6px;border-radius:4px;font-size:12px;">' + classes.slice(0,6).join('</code>, <code style="background:#ede9fe;padding:1px 6px;border-radius:4px;font-size:12px;">') + '</code></li>';
+        }
+        if (groups['CIS']) {
+          narrative += '<li style="margin-bottom:6px;">\\uD83D\\uDCE6 <b>CIS Package / Deployment</b> — ' + groups['CIS'].length + ' file(s). ';
+          narrative += 'Changes to CIS build or deployment scripts. Usually low risk for provider tests.</li>';
+        }
+        if (groups['Tools']) {
+          narrative += '<li style="margin-bottom:6px;">\\uD83D\\uDEE0\\uFE0F <b>Tools / Build Scripts</b> — ' + groups['Tools'].length + ' file(s). ';
+          narrative += 'TCL scripts, makefiles, or build tooling. Low risk for runtime test failures.</li>';
+        }
+        narrative += '</ul></div>';
+      }
+      parts.push(narrative);
+      parts.push('</div>');
+
+      // Risk assessment
+      parts.push('<div style="background:' + (groups['Core']||groups['ExecModel'] ? '#fef2f2;border:1px solid #fca5a5' : groups['ProviderBase'] ? '#fffbeb;border:1px solid #fde68a' : '#f0fdf4;border:1px solid #86efac') + ';border-radius:8px;padding:10px 16px;margin-bottom:14px;">');
+      parts.push('<div style="font-size:11px;font-weight:700;color:' + (groups['Core']||groups['ExecModel'] ? '#991b1b' : groups['ProviderBase'] ? '#92400e' : '#166534') + ';text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;">\\uD83D\\uDEA8 Risk Assessment</div>');
+      if (groups['Core'] || groups['ExecModel']) {
+        parts.push('<div style="font-size:13px;color:#991b1b;font-weight:600;">HIGH RISK — Shared framework/execution model changes detected. If a provider test started failing around <b>' + esc(pr.mergedDate) + '</b>, this PR is a strong candidate for the root cause. Check the modified classes above against the failing test stack trace.</div>');
+      } else if (groups['ProviderBase']) {
+        parts.push('<div style="font-size:13px;color:#92400e;font-weight:600;">MEDIUM RISK — Shared test infrastructure changes. Could affect test behavior for multiple providers. Verify if the test framework or schema changes align with the failure pattern.</div>');
+      } else if (groups['Provider']) {
+        parts.push('<div style="font-size:13px;color:#166534;font-weight:600;">TARGETED — Provider-specific code changes only. The failure is likely isolated to the affected provider(s). Compare the modified files with the failing test to confirm.</div>');
+      } else {
+        parts.push('<div style="font-size:13px;color:#166534;">LOW RISK — Mostly tooling/docs/config changes. Unlikely to cause test failures unless build scripts were modified.</div>');
+      }
+      parts.push('</div>');
+
+      return parts.join('');
+    }
+
+    // ── Show PR detail modal ──────────────────────────────────
+    function showPrDetail(prNum) {
+      const pr = prData[prNum];
+      if (!pr) { window.open('https://dev.azure.com/cdatasoftware/drivers/_git/drivers/pullrequest/' + prNum, '_blank'); return; }
+      pr.prNumber = prNum;
+
+      document.getElementById('modalTitle').innerHTML = '\\uD83D\\uDD17 PR #' + prNum + ' &mdash; Change Summary';
+      document.getElementById('modalAzureLink').href = pr.url;
+
+      // Group files by area
+      const groups = {};
+      if (pr.files) {
+        pr.files.forEach(f => {
+          const area = classifyFile(f);
+          if (!groups[area]) groups[area] = [];
+          groups[area].push(f);
+        });
+      }
+
+      let html = '';
+
+      // Info grid (compact)
+      html += '<div class="modal-info">';
+      html += '<div class="modal-info-item"><span class="modal-info-label">Author</span><span class="modal-info-value"><span class="author-tag">' + esc(pr.author) + '</span></span></div>';
+      // Impact area: show specific provider names if available, else generic badge
+      let impactDisplay = '';
+      if (pr.affectedProviders && pr.affectedProviders.length > 0) {
+        impactDisplay = pr.affectedProviders.map(p => '<span class="impact-provider-specific">' + esc(p) + '</span>').join(' ');
+      } else {
+        impactDisplay = '<span class="impact-' + (pr.impact||'other').toLowerCase() + '">' + esc(pr.impact||'Other') + '</span>';
+      }
+      html += '<div class="modal-info-item"><span class="modal-info-label">Impact Area</span><span class="modal-info-value" style="display:flex;flex-wrap:wrap;gap:4px;">' + impactDisplay + '</span></div>';
+      html += '<div class="modal-info-item"><span class="modal-info-label">Commit Date</span><span class="modal-info-value"><span class="date-badge">' + esc(pr.commitDate) + '</span></span></div>';
+      html += '<div class="modal-info-item"><span class="modal-info-label">Merged Date</span><span class="modal-info-value"><span class="merged-badge">' + esc(pr.mergedDate) + '</span></span></div>';
+      html += '</div>';
+
+      // Rich descriptive summary
+      html += buildRichSummary(pr, groups);
+
+      // Changed files tree (collapsible)
+      if (pr.files && pr.files.length > 0) {
+        const order = ['Core','ExecModel','ProviderBase','Provider','Other'];
+        const sorted = order.filter(a => groups[a]);
+
+        html += '<details style="margin-top:14px;"><summary style="cursor:pointer;font-size:13px;font-weight:700;color:#1e293b;padding:8px 0;">\\uD83D\\uDCC2 Changed Files (' + pr.files.length + ' files) — click to expand</summary>';
+        html += '<input class="file-filter" id="modalFileFilter" type="text" placeholder="\\uD83D\\uDD0D Filter files..." oninput="filterModalFiles()" style="margin-top:8px;">';
+        html += '<div class="file-tree" id="modalFileTree">';
+
+        sorted.forEach(area => {
+          const files = groups[area];
+          html += '<div class="file-group" data-area="' + area + '">';
+          html += '<div class="file-group-header" onclick="toggleGroup(this)"><span class="toggle">&#x25BC;</span> <span class="impact-' + area.toLowerCase() + '">' + area + '</span> <span class="file-count">(' + files.length + ')</span></div>';
+          files.forEach(f => {
+            html += '<div class="file-item" data-file="' + esc(f.toLowerCase()) + '">' + esc(f) + '</div>';
+          });
+          html += '</div>';
+        });
+
+        html += '</div></details>';
+      }
+
+      document.getElementById('modalBody').innerHTML = html;
+      document.getElementById('prModal').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closePrModal() {
+      document.getElementById('prModal').classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    // ── Modal file filter ─────────────────────────────────────
+    function filterModalFiles() {
+      const q = document.getElementById('modalFileFilter').value.toLowerCase();
+      document.querySelectorAll('#modalFileTree .file-item').forEach(el => {
+        const match = !q || el.getAttribute('data-file').includes(q);
+        el.style.display = match ? '' : 'none';
+        if (q && match) el.classList.add('highlight');
+        else el.classList.remove('highlight');
+      });
+      // Show/hide groups with no visible files
+      document.querySelectorAll('#modalFileTree .file-group').forEach(g => {
+        const visible = g.querySelectorAll('.file-item:not([style*="display: none"])').length;
+        g.style.display = visible > 0 ? '' : 'none';
+      });
+    }
+
+    // ── Toggle file group collapse ────────────────────────────
+    function toggleGroup(header) {
+      header.classList.toggle('collapsed');
+      let el = header.nextElementSibling;
+      while (el && el.classList.contains('file-item')) {
+        el.style.display = header.classList.contains('collapsed') ? 'none' : '';
+        el = el.nextElementSibling;
+      }
+    }
+
+    // ── Escape HTML in JS ─────────────────────────────────────
+    function esc(s) { if (!s) return '—'; const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+    // ── Markdown renderer for PR descriptions ─────────────────
+    function inline(s) {
+      if (!s) return '';
+      // bold+italic ***text***
+      s = s.replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>');
+      // bold **text**
+      s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      // italic *text*
+      s = s.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+      // inline code `text`
+      s = s.replace(/`([^`]+)`/g, '<code style="background:#e0f2fe;padding:1px 5px;border-radius:4px;font-size:12px;color:#0f172a;font-family:monospace;">$1</code>');
+      // links [text](url)
+      s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" style="color:#2563eb;font-weight:600;">$1 \u2197\uFE0F</a>');
+      return s;
+    }
+    function renderMd(s) {
+      if (!s) return '\u2014';
+      const lines = s.split('\n');
+      const out = [];
+      let inList = false;
+      for (let i = 0; i < lines.length; i++) {
+        const raw = lines[i];
+        const trimmed = raw.trim();
+        if (!trimmed) {
+          if (inList) { out.push('</ul>'); inList = false; }
+          out.push('<div style="height:6px"></div>');
+          continue;
+        }
+        // horizontal rule ___ or --- or ***
+        if (/^(_{3,}|-{3,}|\*{3,})$/.test(trimmed)) {
+          if (inList) { out.push('</ul>'); inList = false; }
+          out.push('<hr style="border:none;border-top:1px solid #bae6fd;margin:8px 0;">');
+          continue;
+        }
+        // raw HTML lines — pass through as-is
+        if (/^<[a-zA-Z/!]/.test(trimmed)) {
+          if (inList) { out.push('</ul>'); inList = false; }
+          out.push(raw);
+          continue;
+        }
+        // ATX headings # / ## / ###
+        const hm = trimmed.match(/^(#{1,6})\s+(.+)/);
+        if (hm) {
+          if (inList) { out.push('</ul>'); inList = false; }
+          const lvl = hm[1].length;
+          const sizes = ['15px','14px','13px','13px','12.5px','12px'];
+          const mt = i === 0 ? '0' : '10px';
+          out.push('<div style="font-size:' + sizes[lvl-1] + ';font-weight:700;color:#0c4a6e;margin:' + mt + ' 0 4px;">' + inline(hm[2]) + '</div>');
+          continue;
+        }
+        // unordered list - or *
+        if (/^[-*] /.test(trimmed)) {
+          if (!inList) { out.push('<ul style="margin:4px 0 4px 18px;padding:0;">'); inList = true; }
+          out.push('<li style="font-size:13px;color:#0c4a6e;line-height:1.6;margin-bottom:3px;">' + inline(trimmed.slice(2)) + '</li>');
+          continue;
+        }
+        // paragraph
+        if (inList) { out.push('</ul>'); inList = false; }
+        out.push('<div style="font-size:13px;color:#0c4a6e;line-height:1.6;margin-bottom:2px;">' + inline(trimmed) + '</div>');
+      }
+      if (inList) out.push('</ul>');
+      return out.join('');
+    }
+
+    // ── Keyboard: Escape closes modal ─────────────────────────
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closePrModal(); });
+
+    // ── URL param filtering: ?provider=BigCommerce ────────────
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      const prov   = params.get('provider');
+      if (prov) {
+        const f = document.getElementById('providerFilter');
+        if (f) {
+          f.value = prov;
+          filterProviderTable();
+          const sec = document.querySelector('#providerTable');
+          if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    });
+
+    // ── Provider filter ───────────────────────────────────────
+    function filterProviderTable() {
+      const q = document.getElementById('providerFilter').value.toLowerCase();
+      document.querySelectorAll('#providerTable tbody tr').forEach(row => {
+        const p = (row.getAttribute('data-product') || row.cells[1]?.textContent || '').toLowerCase();
+        row.classList.toggle('hidden', !p.includes(q));
+      });
+      renumber('providerTable');
+    }
+
+    // ── PR filter ─────────────────────────────────────────────
+    function filterPrTable() {
+      const q = document.getElementById('prFilter').value.toLowerCase();
+      document.querySelectorAll('#prTable tbody tr').forEach(row => {
+        row.classList.toggle('hidden', !row.textContent.toLowerCase().includes(q));
+      });
+      renumber('prTable');
+    }
+
+    // ── Sort ──────────────────────────────────────────────────
+    const sortDir = {};
+    function sortTbl(tableId, col) {
+      const tbody = document.querySelector('#' + tableId + ' tbody');
+      if (!tbody) return;
+      const rows = Array.from(tbody.querySelectorAll('tr'));
+      const key  = tableId + '_' + col;
+      sortDir[key] = !sortDir[key];
+      const d = sortDir[key] ? 1 : -1;
+      rows.sort((a, b) => {
+        const at = (a.cells[col]||{}).textContent || '';
+        const bt = (b.cells[col]||{}).textContent || '';
+        return at.localeCompare(bt, undefined, { numeric: true }) * d;
+      });
+      rows.forEach(r => tbody.appendChild(r));
+      renumber(tableId);
+    }
+
+    // ── Renumber ──────────────────────────────────────────────
+    function renumber(tableId) {
+      let n = 0;
+      document.querySelectorAll('#' + tableId + ' tbody tr').forEach(row => {
+        if (!row.classList.contains('hidden')) {
+          n++;
+          const c = row.querySelector('.row-num');
+          if (c) c.textContent = n;
+        }
+      });
+    }
+  </script>
+</body>
+</html>

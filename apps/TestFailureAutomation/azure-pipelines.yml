@@ -1,0 +1,101 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# azure-pipelines.yml — Scheduled Daily Test Failure Report
+# ══════════════════════════════════════════════════════════════════════════════
+#
+# This pipeline:
+#   1. Runs Mon–Fri at 9:00 AM IST (03:30 UTC) on a self-hosted agent
+#   2. Builds the Java fat-JAR (mvn package)
+#   3. Generates the Phase-1 HTML report (scrape → enrich → render)
+#   4. Publishes the generated report artifact
+#
+# Prerequisites:
+#   - Self-hosted agent pool with: Java 21+, Maven 3.6+, Microsoft Edge, PowerShell 5.1+
+#   - Pipeline variables (set as secrets in Azure DevOps):
+#       AZURE_DEVOPS_PAT, JIRA_USERNAME, JIRA_API_TOKEN
+#
+# To set up:
+#   1. Push this file to your repository
+#   2. Azure DevOps → Pipelines → New Pipeline → select this YAML
+#   3. Add pipeline variables (Settings → Variables → mark secrets)
+#   4. Ensure the self-hosted agent pool name matches below
+#
+# ══════════════════════════════════════════════════════════════════════════════
+
+trigger: none  # No CI trigger — this pipeline runs only on schedule
+
+schedules:
+  - cron: "30 3 * * 1-5"         # 03:30 UTC = 9:00 AM IST, Mon–Fri
+    displayName: "Daily 9 AM IST (Mon–Fri)"
+    branches:
+      include:
+        - main
+    always: true                   # Run even if no code changes
+
+pool:
+  name: "CData-SelfHosted"        # ← Replace with your self-hosted agent pool name
+
+variables:
+  # ── Phase-1 API credentials ─────────────────────────────────────
+  - name: azureDevOpsPat
+    value: $(AZURE_DEVOPS_PAT)
+  - name: jiraUsername
+    value: $(JIRA_USERNAME)
+  - name: jiraApiToken
+    value: $(JIRA_API_TOKEN)
+
+steps:
+
+  # ── Step 1: Generate .env file from pipeline variables ───────────
+  - task: PowerShell@2
+    displayName: "Generate .env from pipeline secrets"
+    inputs:
+      targetType: inline
+      script: |
+        $envContent = @"
+        AZURE_DEVOPS_PAT=$(azureDevOpsPat)
+        JIRA_USERNAME=$(jiraUsername)
+        JIRA_API_TOKEN=$(jiraApiToken)
+        BUILD_REPORT_USERNAME=
+        BUILD_REPORT_PASSWORD=
+        "@
+        Set-Content -Path "$(Build.SourcesDirectory)\.env" -Value $envContent
+        Write-Host "✓ .env file generated"
+
+  # ── Step 2: Build the fat JAR ────────────────────────────────────
+  - task: PowerShell@2
+    displayName: "Maven package (fat JAR)"
+    inputs:
+      targetType: inline
+      script: |
+        Set-Location "$(Build.SourcesDirectory)"
+        & mvn -q package -DskipTests
+        if ($LASTEXITCODE -ne 0) { throw "Maven build failed" }
+        Write-Host "✓ Fat JAR built"
+
+  # ── Step 3: Generate report ───────────────────────────────────────
+  - task: PowerShell@2
+    displayName: "Generate report"
+    inputs:
+      targetType: inline
+      script: |
+        Set-Location "$(Build.SourcesDirectory)"
+        $jar = "target\build-test-failure-1.0.0-jar-with-dependencies.jar"
+
+        Write-Host "Running: java -Xss4m -jar $jar"
+        & java -Xss4m -jar $jar
+
+        if ($LASTEXITCODE -ne 0) {
+          Write-Warning "Java process exited with code $LASTEXITCODE"
+        } else {
+          Write-Host "✓ Report generated"
+        }
+    timeoutInMinutes: 30
+
+  # ── Step 4: Publish report as pipeline artifact ──────────────────
+  - task: PublishBuildArtifacts@1
+    displayName: "Publish HTML report artifact"
+    condition: always()
+    inputs:
+      pathToPublish: "$(Build.SourcesDirectory)/providers-report.html"
+      artifactName: "TestFailureReport"
+

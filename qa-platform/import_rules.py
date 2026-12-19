@@ -10,7 +10,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 SKILL_DIRS = [Path.home() / ".claude" / "skills"]
 SKILLS = ["static-driver-testing", "static-driver-bug-report", "qa-verify-ticket", "fix-provider-build",
-          "phase-1-report", "phase-2-provider-setup", "qa-hub"]
+          "phase-2-provider-setup", "qa-hub"]
 
 
 def main():

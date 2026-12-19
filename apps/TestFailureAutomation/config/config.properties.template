@@ -1,0 +1,43 @@
+# ──────────────────────────────────────────────────────────────────────
+#  Phase-2: Provider Setup — Configurable Paths (TEMPLATE)
+# ──────────────────────────────────────────────────────────────────────
+# Copy this file to config.properties and adjust the paths to match
+# your local development environment.
+# Backslashes must be escaped (\\) or use forward slashes (/).
+
+# Path to the debug-setup-tool project (optional — legacy)
+debug.setup.tool.path=scripts/debug-setup
+
+# ── Provider Setup direct paths ──────────────────────────────────────────
+# Root of the drivers Git repo  (git pull runs here)
+drivers.path=C:/Dev/v25/drivers
+
+# SVN-managed libs root  (svn update runs here)
+libs.path=C:/libs
+
+# SVN-managed tests root  (svn update runs here)
+tests.path=C:/Dev/Tests/v25
+
+# Optional absolute path to svn.exe OR TortoiseProc.exe when svn is not in PATH
+# Examples:
+#   C:/Program Files/TortoiseSVN/bin/svn.exe
+#   C:/Program Files/TortoiseSVN/bin/TortoiseProc.exe
+svn.executable.path=C:/Program Files/TortoiseSVN/bin/svn.exe
+
+# Optional markdown guide opened with the generated debug project.
+# If empty, AGENTS.md from the project root is used.
+issue.fix.md.path=
+
+# Runtime markdown generation (Phase-2)
+# Template placeholders: {{PROVIDER_NAME}}, {{EDITION}}, {{TEST_PATH}}, {{GENERATED_AT}}
+issue.fix.template.path=default-test-template.md
+issue.fix.runtime.output.dir=runtime-guides
+issue.fix.run.config.name=Tests in 'tests'
+
+# ── IntelliJ IDEA auto-launch (optional) ─────────────────────────────────
+# Set to the full path of idea64.exe; leave empty to skip auto-open step.
+# Examples:
+#   C:/Program Files/JetBrains/IntelliJ IDEA Community Edition 2025.1/bin/idea64.exe
+#   C:/Program Files/JetBrains/IntelliJ IDEA/bin/idea64.exe
+intellij.path=C:/Program Files/JetBrains/IntelliJ IDEA Community Edition 2025.2.6.1/bin/idea64.exe
+

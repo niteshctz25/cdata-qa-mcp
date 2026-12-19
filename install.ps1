@@ -12,7 +12,20 @@ foreach ($s in Get-ChildItem (Join-Path $root "skills") -Directory) {
     $target = Join-Path $dest $s.Name
     if (Test-Path $target) { Move-Item $target "$target.bak-$stamp" }
     Copy-Item $s.FullName $target -Recurse
+    # skills may refer to the toolkit location with {{TOOLKIT}}; fill in this machine's path
+    Get-ChildItem $target -Recurse -File -Include *.md,*.ps1 | ForEach-Object {
+        $t = Get-Content $_.FullName -Raw
+        if ($t -match [regex]::Escape("{{TOOLKIT}}")) { Set-Content $_.FullName ($t -replace [regex]::Escape("{{TOOLKIT}}"), $root.Replace('$','$$')) -NoNewline }
+    }
     Write-Host "skill installed: $($s.Name)"
+}
+# Provider Setup project: create local config files from the templates (never overwrites yours)
+$tfa = Join-Path $root "apps\TestFailureAutomation"
+if (Test-Path $tfa) {
+    $cfg = Join-Path $tfa "config\config.properties"
+    if (-not (Test-Path $cfg)) { Copy-Item "$cfg.template" $cfg; Write-Host "CREATED $cfg  -> edit the paths for your machine" -ForegroundColor Yellow }
+    $envf = Join-Path $tfa ".env"
+    if (-not (Test-Path $envf)) { Copy-Item (Join-Path $tfa ".env.template") $envf; Write-Host "CREATED $envf  -> fill in your own credentials (never commit it)" -ForegroundColor Yellow }
 }
 $app = Join-Path $root "apps\QueryGeneration"
 [Environment]::SetEnvironmentVariable("QUERYGEN_HOME", $app, "User")

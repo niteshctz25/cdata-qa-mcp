@@ -1,0 +1,22 @@
+# Sensitive environment file – never commit the real .env
+.env
+
+# Java build output
+out/
+target/
+*.class
+
+# IntelliJ IDEA
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/shelf/
+*.iml
+
+# Local config (has credentials/paths) — use config/config.properties.template as base
+config/config.properties
+
+# Generated output files (re-created by each run)
+report-run.log
+runtime-guides/
+reports/
+

@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NUnit Test Failure Report</title>
+  <style>
+    :root {
+      --bg-start: #0f172a;
+      --bg-end: #1e293b;
+      --card: #ffffff;
+      --accent: #6366f1;
+      --accent-hover: #818cf8;
+      --accent-glow: rgba(99,102,241,0.25);
+      --critical: #ef4444;
+      --critical-bg: #fef2f2;
+      --warning: #f59e0b;
+      --warning-bg: #fffbeb;
+      --moderate: #3b82f6;
+      --moderate-bg: #eff6ff;
+      --success: #10b981;
+      --text: #1e293b;
+      --text-dim: #64748b;
+      --border: #e2e8f0;
+      --hover: #f8fafc;
+      --stripe: #fafbfc;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(135deg, var(--bg-start), var(--bg-end));
+      min-height: 100vh;
+      display: flex; justify-content: center; align-items: flex-start;
+      padding: 40px 20px; color: var(--text);
+    }
+    .container {
+      background: var(--card); border-radius: 20px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.05);
+      padding: 44px; max-width: 1440px; width: 100%;
+      animation: slideUp 0.5s ease-out;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Header ─────────────────────────────────────────────── */
+    .header { text-align: center; margin-bottom: 32px; }
+    .header h1 {
+      font-size: 28px; font-weight: 800; color: var(--text);
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      letter-spacing: -0.3px;
+    }
+    .header .sub {
+      font-size: 14px; color: var(--text-dim); margin-top: 8px;
+      letter-spacing: 0.2px;
+    }
+    .header .credit {
+      font-size: 12px; color: #94a3b8; margin-top: 6px;
+      letter-spacing: 0.3px; font-weight: 500;
+    }
+
+    /* ── Stat cards ─────────────────────────────────────────── */
+    .stats {
+      display: flex; gap: 16px; margin-bottom: 28px;
+      flex-wrap: wrap; justify-content: center;
+    }
+    .stat {
+      background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px 28px; text-align: center; min-width: 140px;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      position: relative; overflow: hidden;
+    }
+    .stat::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: var(--accent); border-radius: 14px 14px 0 0;
+    }
+    .stat:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.08); }
+    .stat .val { font-size: 28px; font-weight: 800; color: var(--accent); }
+    .stat .lbl {
+      font-size: 11px; text-transform: uppercase;
+      letter-spacing: 0.6px; color: var(--text-dim); margin-top: 4px; font-weight: 600;
+    }
+    .stat.danger::before { background: var(--critical); }
+    .stat.danger .val { color: var(--critical); }
+
+    /* ── Controls ───────────────────────────────────────────── */
+    .controls {
+      display: flex; gap: 10px; margin-bottom: 20px;
+      align-items: center; flex-wrap: wrap;
+    }
+    .search {
+      flex: 1; min-width: 200px; padding: 11px 18px;
+      border: 2px solid var(--border); border-radius: 10px;
+      font-size: 14px; outline: none; transition: all 0.25s ease;
+      background: #fafbfc;
+    }
+    .search:focus { border-color: var(--accent); background: #fff; box-shadow: 0 0 0 3px var(--accent-glow); }
+    .btn {
+      padding: 11px 20px; border: none; border-radius: 10px;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: all 0.2s; display: flex; align-items: center; gap: 6px;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); box-shadow: 0 4px 12px var(--accent-glow); }
+    .btn-outline {
+      background: #fff; color: var(--text-dim); border: 2px solid var(--border);
+    }
+    .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-outline.active {
+      background: var(--critical); color: #fff; border-color: var(--critical);
+    }
+
+    /* ── Table wrapper ──────────────────────────────────────── */
+    .table-wrap {
+      overflow-x: auto; border-radius: 14px;
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      background: linear-gradient(180deg, #f1f5f9, #e8ecf1); padding: 14px 16px; font-size: 11px;
+      text-transform: uppercase; letter-spacing: 0.6px;
+      color: var(--text-dim); font-weight: 700; text-align: center;
+      border-bottom: 2px solid var(--border);
+      cursor: pointer; user-select: none; white-space: nowrap;
+      position: sticky; top: 0; z-index: 10;
+    }
+    thead th:hover { background: #e2e8f0; color: var(--text); }
+    thead th:first-child { border-radius: 14px 0 0 0; }
+    thead th:last-child  { border-radius: 0 14px 0 0; }
+    tbody td {
+      padding: 14px 16px; border-bottom: 1px solid #f1f5f9; font-size: 14px;
+      vertical-align: middle; text-align: center; line-height: 1.5;
+      transition: background 0.15s ease;
+    }
+    /* Subtle alternating row stripe */
+    tbody tr:nth-child(even):not(.critical):not(.warning):not(.moderate) td {
+      background: var(--stripe);
+    }
+    tbody tr:hover td { background: #eef2ff !important; }
+    tbody tr:last-child td { border-bottom: none; }
+
+    /* ── Row number column ──────────────────────────────────── */
+    .row-num {
+      font-size: 12px; font-weight: 700; color: var(--text-dim);
+      min-width: 36px; width: 36px;
+    }
+
+    /* ── Severity rows with left accent bar ─────────────────── */
+    tr.critical td:first-child { box-shadow: inset 4px 0 0 var(--critical); }
+    tr.warning  td:first-child { box-shadow: inset 4px 0 0 var(--warning); }
+    tr.moderate td:first-child { box-shadow: inset 4px 0 0 var(--moderate); }
+
+    tr.critical td { background: var(--critical-bg); }
+    tr.critical:hover td { background: #fee2e2 !important; }
+    tr.warning td { background: var(--warning-bg); }
+    tr.warning:hover td { background: #fef3c7 !important; }
+    tr.moderate td { background: var(--moderate-bg); }
+    tr.moderate:hover td { background: #dbeafe !important; }
+
+    .product-name { font-weight: 600; letter-spacing: -0.2px; }
+    .nunit-result { white-space: nowrap; }
+    .result-badge {
+      font-family: 'Cascadia Code','Fira Code','Consolas', monospace;
+      background: #f1f5f9; padding: 4px 10px; border-radius: 6px; font-size: 13px;
+      font-weight: 600; letter-spacing: 0.3px;
+    }
+    tr.critical .result-badge { background: #fecaca; color: #991b1b; }
+    tr.warning .result-badge  { background: #fde68a; color: #92400e; }
+    .failed-count { font-size: 11px; color: var(--text-dim); margin-left: 6px; }
+
+    .failure-since {
+      white-space: nowrap; font-size: 13px;
+      font-family: 'Cascadia Code','Fira Code','Consolas', monospace;
+    }
+    .failure-since.muted { color: var(--text-dim); font-style: italic; }
+    tr.critical .failure-since { color: var(--critical); font-weight: 600; }
+    tr.warning .failure-since  { color: var(--warning); font-weight: 600; }
+
+    /* ── Vertical cell layout (used by Failure Started, Jira, Azure cols) ── */
+    /* Applied to a <div> INSIDE <td> — never directly on <td> to preserve table layout */
+    .cell-v {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 4px; min-height: 100%;
+    }
+    .cell-v.muted { color: var(--text-dim); font-style: italic; font-size: 13px; }
+
+    /* Failure Started two-line display */
+    .failure-started .fs-date {
+      font-family: 'Cascadia Code','Fira Code','Consolas', monospace;
+      font-size: 13px; font-weight: 600; color: var(--text);
+    }
+    .failure-started .fs-ago {
+      font-size: 11px; color: var(--text-dim); font-style: italic;
+    }
+    tr.critical .failure-started .fs-date { color: var(--critical); }
+    tr.warning  .failure-started .fs-date { color: var(--warning); }
+    tr.critical .failure-started .fs-ago  { color: #f87171; }
+    tr.warning  .failure-started .fs-ago  { color: #fbbf24; }
+
+    .pass-rate-cell {
+      display: flex; align-items: center; gap: 8px; min-width: 150px;
+    }
+    .rate-bar {
+      flex: 1; height: 6px; background: #e2e8f0;
+      border-radius: 3px; overflow: hidden;
+    }
+    .rate-fill {
+      height: 100%; border-radius: 3px;
+      background: var(--success); transition: width 0.6s ease;
+    }
+    tr.critical .rate-fill { background: var(--critical); }
+    tr.warning  .rate-fill { background: var(--warning); }
+    tr.moderate .rate-fill { background: var(--moderate); }
+    .rate-text {
+      font-size: 13px; font-weight: 600; min-width: 46px; text-align: right;
+    }
+
+    /* ── Badges ─────────────────────────────────────────────── */
+    .badge-yes {
+      display: inline-block;
+      background: #d1fae5; color: #065f46;
+      padding: 3px 14px; border-radius: 20px; font-size: 12px; font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    .badge-no {
+      display: inline-block;
+      background: #fee2e2; color: #991b1b;
+      padding: 3px 14px; border-radius: 20px; font-size: 12px; font-weight: 600;
+      cursor: default;
+    }
+    .badge-raised {
+      display: inline-block;
+      background: #e0f2fe; color: #075985;
+      padding: 3px 14px; border-radius: 20px; font-size: 12px; font-weight: 700;
+      letter-spacing: 0.3px; border: 1px solid #7dd3fc;
+    }
+    .badge-not-raised {
+      display: inline-block;
+      background: #f1f5f9; color: #94a3b8;
+      padding: 3px 14px; border-radius: 20px; font-size: 12px; font-weight: 600;
+      cursor: default;
+    }
+
+    /* ── Collapsible item lists ─────────────────────────────── */
+    .collapse-items {
+      display: none; flex-direction: column; align-items: center; gap: 4px;
+    }
+    .collapse-items.show { display: flex; }
+    .toggle-more {
+      font-size: 11px; color: var(--accent); cursor: pointer; font-weight: 600;
+      padding: 2px 10px; border-radius: 10px;
+      background: #eef2ff; border: 1px solid #c7d2fe;
+      transition: all 0.2s ease; user-select: none;
+      margin-top: 2px;
+    }
+    .toggle-more:hover {
+      background: var(--accent); color: #fff; border-color: var(--accent);
+    }
+
+    /* ── Action Recommendation badges ──────────────────────── */
+    .action-badge {
+      display: inline-block; padding: 6px 16px; border-radius: 8px;
+      font-size: 12px; font-weight: 700; letter-spacing: 0.2px;
+      white-space: nowrap; line-height: 1.4;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .action-badge:hover { transform: scale(1.03); }
+    .action-pickup   { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; box-shadow: 0 1px 3px rgba(239,68,68,0.15); }
+    .action-raised   { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; box-shadow: 0 1px 3px rgba(14,165,233,0.15); }
+    .action-fixed    { background: #dcfce7; color: #166534; border: 1px solid #86efac; box-shadow: 0 1px 3px rgba(34,197,94,0.15); }
+    .action-progress { background: #fef9c3; color: #854d0e; border: 1px solid #fde047; box-shadow: 0 1px 3px rgba(245,158,11,0.15); }
+    .action-review   { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; box-shadow: 0 1px 3px rgba(59,130,246,0.15); }
+    .action-pr       { background: #ffedd5; color: #9a3412; border: 1px solid #fdba74; box-shadow: 0 1px 3px rgba(249,115,22,0.15); }
+
+    .item-link {
+      display: inline-block; font-size: 11px; font-weight: 600;
+      color: #2563eb; background: #eff6ff; border: 1px solid #bfdbfe;
+      padding: 2px 8px; border-radius: 6px;
+      text-decoration: none; transition: all 0.2s ease; white-space: nowrap;
+    }
+    .item-link:hover {
+      background: #3b82f6; color: #fff;
+      box-shadow: 0 2px 6px rgba(59,130,246,0.35);
+      transform: scale(1.04);
+    }
+    .empty-state {
+      text-align: center; padding: 48px !important;
+      color: var(--success); font-weight: 600; font-size: 16px;
+    }
+
+    /* ── Footer ─────────────────────────────────────────────── */
+    .footer {
+      text-align: center; margin-top: 24px; padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 12px; color: var(--text-dim);
+    }
+    .sort-icon { font-size: 10px; opacity: 0.4; transition: opacity 0.2s; }
+    thead th:hover .sort-icon { opacity: 0.8; }
+    .hidden { display: none !important; }
+    details.ft { margin-top: 6px; font-weight: 400; }
+    details.ft summary { cursor: pointer; font-size: 12px; color: var(--text-dim); }
+    details.ft ul { margin: 6px 0 0; padding-left: 16px; max-height: 320px; overflow: auto; }
+    details.ft li { margin-bottom: 5px; font-size: 12px; line-height: 1.35; }
+    .ft-name { display: block; font-family: 'Cascadia Code','Consolas', monospace; word-break: break-all; }
+    .ft-detail { display: block; color: var(--text-dim); font-size: 11px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>&#x1F9EA; NUnit Test Failure Report</h1>
+      <div class="credit">Nitesh Singh &middot; QA Engineering &middot; CData Software &middot; {{MONTH_YEAR}}</div>
+      <div class="sub">{{DATE}} &middot; Version {{VERSION}}</div>
+    </div>
+
+    <div class="stats">
+      <div class="stat danger">
+        <div class="val">{{TOTAL_FAILING}}</div>
+        <div class="lbl">Failing Providers</div>
+      </div>
+      <div class="stat danger">
+        <div class="val">{{CRITICAL_COUNT}}</div>
+        <div class="lbl">Critical (&lt;80%)</div>
+      </div>
+      <div class="stat">
+        <div class="val">v{{VERSION}}</div>
+        <div class="lbl">Build Version</div>
+      </div>
+      <div class="stat">
+        <div class="val">{{DATE}}</div>
+        <div class="lbl">Report Date</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <input class="search" id="filterInput" type="text"
+             placeholder="&#x1F50D; Filter by product name..." oninput="filterTable()">
+      <button class="btn btn-outline" id="criticalBtn" onclick="toggleCritical()">
+        &#x1F534; Critical Only
+      </button>
+    </div>
+
+    <div class="table-wrap">
+      <table id="reportTable">
+        <thead>
+          <tr>
+            <th style="width:36px">#</th>
+            <th onclick="sortTable(1)">Provider Name <span class="sort-icon">&#x21C5;</span></th>
+            <th onclick="sortTable(2)">NUnit Results <span class="sort-icon">&#x21C5;</span></th>
+            <th onclick="sortTable(3)">Failure Started <span class="sort-icon">&#x21C5;</span></th>
+            {{JIRA_HEADERS}}
+            {{AZURE_HEADER}}
+            {{ACTION_HEADER}}
+          </tr>
+        </thead>
+        <tbody>
+          {{TABLE_ROWS}}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="footer">
+      Generated: {{TIMESTAMP}} &middot; Report generated in {{GENERATION_TIME}} &middot; Re-run the application to fetch fresh data
+    </div>
+  </div>
+
+  <script>
+    let criticalOnly = false;
+    function filterTable() {
+      const q = document.getElementById('filterInput').value.toLowerCase();
+      document.querySelectorAll('#reportTable tbody tr').forEach(row => {
+        const p = (row.getAttribute('data-product') || '');
+        const isSevere = row.classList.contains('critical') || row.classList.contains('warning');
+        const show = p.includes(q) && (!criticalOnly || isSevere);
+        row.classList.toggle('hidden', !show);
+      });
+      renumberRows();
+    }
+    function toggleCritical() {
+      criticalOnly = !criticalOnly;
+      document.getElementById('criticalBtn').classList.toggle('active');
+      filterTable();
+    }
+    const sortDir = {};
+    function sortTable(col) {
+      const tbody = document.querySelector('#reportTable tbody');
+      const rows = Array.from(tbody.querySelectorAll('tr'));
+      sortDir[col] = !sortDir[col];
+      const d = sortDir[col] ? 1 : -1;
+      rows.sort((a, b) => {
+        const at = (a.cells[col]||{}).textContent||'';
+        const bt = (b.cells[col]||{}).textContent||'';
+        return at.localeCompare(bt, undefined, {numeric:true}) * d;
+      });
+      rows.forEach(r => tbody.appendChild(r));
+      renumberRows();
+    }
+    function renumberRows() {
+      let n = 0;
+      document.querySelectorAll('#reportTable tbody tr').forEach(row => {
+        if (!row.classList.contains('hidden')) {
+          n++;
+          const cell = row.querySelector('.row-num');
+          if (cell) cell.textContent = n;
+        }
+      });
+    }
+    function toggleMore(id, btn) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const showing = el.classList.toggle('show');
+      const count = el.children.length;
+      btn.textContent = showing ? 'Show less' : '+' + count + ' more';
+    }
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,17 @@
+# PR Ignore Authors
+# ─────────────────────────────────────────────────────────────────
+# One author display name per line (case-insensitive substring match).
+# PRs from these authors are excluded from the Open PRs (Azure) count.
+# Lines starting with # are comments.
+#
+# Example: if "Erika Furukawa" is listed, any PR whose author display
+#          name contains "erika furukawa" (case-insensitive) is skipped.
+# ─────────────────────────────────────────────────────────────────
+
+# Japan team – exclude from provider-specific PR counts
+Erika Furukawa
+Tatsuhiiko Kato
+
+# Add more authors below as needed:
+# Some Other Developer
+

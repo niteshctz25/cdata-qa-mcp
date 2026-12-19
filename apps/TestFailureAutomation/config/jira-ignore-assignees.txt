@@ -1,0 +1,14 @@
+# Jira Ignore Assignees
+# ─────────────────────────────────────────────────────────────────
+# One assignee display name per line (exact match in JQL).
+# Jira tickets assigned to these people are excluded from
+# the In Progress / Code Review counts in the Phase-1 report.
+# Lines starting with # are comments.
+# ─────────────────────────────────────────────────────────────────
+
+# Exclude from provider-specific Jira counts
+Jordan Texier
+
+# Add more assignees below as needed:
+# Some Other Developer
+
