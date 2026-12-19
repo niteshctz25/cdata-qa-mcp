@@ -23,7 +23,7 @@ Close and reopen your terminal and Claude Code afterwards. This installs the ski
 In Claude Code type `/qa-hub`. It should list the tools.
 
 ### 1.3 Connect the shared QA rules (optional, needs two values from your QA admin)
-Ask your QA admin for: **(a)** the team connection string and **(b)** your personal token. Then run:
+Ask your QA admin for: **(a)** the team connection string and **(b)** the team token (the same token for everyone). Then run:
 ```powershell
 cd qa-toolkit\qa-platform
 .\register-mcp.ps1
@@ -51,7 +51,7 @@ Keep the string and token private: never paste them into chat, tickets or files 
 | `/qa operators VARCHAR` | operators supported for a data type |
 | `/qa history` | published rule versions |
 | `/qa propose <idea + source>` | suggest a new rule or test case |
-| `/qa mine` | your suggestions and their status |
+| `/qa mine <your name>` | your suggestions and their status |
 | `/qa help` | list of `/qa` commands |
 
 ### 2.2 Driver testing step by step
@@ -72,7 +72,7 @@ Type `/qa propose` with the idea **and where it comes from** (a help page or tic
 ```
 /qa propose add NOT LIKE for VARCHAR filterable columns, source: help.htm Data Model
 ```
-Claude checks it and shows the result, then submits it after you say yes. A QA admin reviews it, and once it is published every team member gets it automatically. `/qa mine` shows its status.
+Claude asks for your name (so the admin knows who requested it), checks the idea and shows the result, then submits it after you say yes. A QA admin reviews it, and once it is published every team member gets it automatically. `/qa mine <your name>` shows its status.
 
 ---
 
@@ -127,7 +127,7 @@ To make it reachable from `/qa-hub`, add one line for it in `skills\qa-hub\SKILL
 | A command is not found | Run `.\install.ps1`, restart Claude Code |
 | `/qa` says tools are missing | Run `claude mcp list`. If `qa-knowledge` is absent, run `qa-platform\register-mcp.ps1`, then start a **new** session |
 | `qa-knowledge` shows "Failed to connect" | Run `register-mcp.ps1` again; check the two values with your QA admin |
-| `unauthenticated` | Your token is wrong or disabled: ask your QA admin for a new one |
+| `unauthenticated` | The team token is wrong or was changed: ask your QA admin for the current one |
 | UI says project not found | Open a new terminal (so `QUERYGEN_HOME` is set) |
 | `javac` not found | Install JDK 17+ and reopen the terminal |
 | "Unable to establish loopback connection" | Start the UI through the skill (Claude Terminal panel), not from a sandboxed tool |

@@ -16,8 +16,8 @@ Route by the first word after /qa (no word = `help`):
 | `rules <datatype>` | `get_rule_by_data_type` |
 | `capabilities` | `get_column_capabilities` |
 | `history` | `get_rule_history` |
-| `propose <text>` | Turn the text into a proposal ({action add_rule: data_type, operator, capability, supported, source} or add_test_case: code, title, description, expected). A source (doc or ticket) is REQUIRED: ask for it if missing. Call `validate_rule_change`, show the result, and only after the user says yes call `submit_rule_change` |
-| `mine` | `get_my_changes` |
+| `propose <text>` | Ask who is requesting (the person's name) unless it was given earlier in this session; pass it as `requested_by`. Turn the text into a proposal ({action add_rule: data_type, operator, capability, supported, source} or add_test_case: code, title, description, expected). A source (doc or ticket) is REQUIRED: ask for it if missing. Call `validate_rule_change`, show the result, and only after the user says yes call `submit_rule_change` |
+| `mine [name]` | `get_my_changes` with `requested_by` = the name (ask once if unknown) |
 | `pending` (admin) | `get_pending_changes` |
 | `show <id>` (admin) | `get_change_details`: existing vs proposed, validation, impact |
 | `approve <id>` (admin) | confirm with the user, then `approve_rule_change` (does not publish) |
