@@ -15,6 +15,8 @@ QA-Toolkit/
   install.ps1             copies skills to ~\.claude\skills and sets QUERYGEN_HOME
 ```
 
+**Full setup and usage guide (skills, driver testing, MCP, requesting rules/features): [docs/GUIDE.md](docs/GUIDE.md)**
+
 ## Install (each team member)
 ```powershell
 .\install.ps1          # add -Mcp to also create the MCP virtual environment
