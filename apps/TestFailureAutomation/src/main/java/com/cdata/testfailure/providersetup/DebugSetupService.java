@@ -320,7 +320,7 @@ public final class DebugSetupService {
                     cmds.append("foreach ($t in $patterns) {\n");
                     cmds.append("  $n++; Write-Host \"[$n/$($patterns.Count)] $t\" -ForegroundColor Cyan\n");
                     cmds.append("  $t0 = Get-Date\n");
-                    cmds.append("  make run_tests -D UNIT_TEST_PATTERN=$t 2>&1 | Tee-Object -FilePath $log -Append\n");
+                    cmds.append("  make run_tests -D UNIT_TEST_PATTERN=$t 2>&1 | Out-File -FilePath $log -Append -Encoding utf8\n");
                     cmds.append("  if ($LASTEXITCODE -ne 0) { $testExit = $LASTEXITCODE }\n");
                     cmds.append(ANT_COLLECT);
                     cmds.append("}\n");
@@ -328,7 +328,7 @@ public final class DebugSetupService {
                     cmds.append("$t0 = Get-Date\n");
                     cmds.append("make run_tests");
                     if (patterns.size() == 1) cmds.append(" -D UNIT_TEST_PATTERN=").append(patterns.get(0));
-                    cmds.append(" 2>&1 | Tee-Object -FilePath $log\n");
+                    cmds.append(" 2>&1 | Out-File -FilePath $log -Encoding utf8\n");
                     cmds.append("$testExit = $LASTEXITCODE\n");
                     cmds.append(ANT_COLLECT);
                 }
@@ -387,7 +387,11 @@ public final class DebugSetupService {
             "if ((Test-Path $ant) -and ((Get-Item $ant).LastWriteTime -ge $t0)) { "
             + "$x = [xml](Get-Content $ant -Raw); "
             + "$ran += @($x.SelectNodes('//testcase')).Count; "
-            + "$antFail += @($x.SelectNodes('//testcase[failure or error]')).Count }\n";
+            + "$antFail += @($x.SelectNodes('//testcase[failure or error]')).Count; "
+            + "foreach ($c in @($x.SelectNodes('//testcase'))) { $tcName = $c.classname + '#' + $c.name; "
+            + "if ($c.failure -or $c.error) { $tcMsg = if ($c.failure) { $c.failure.message } else { $c.error.message }; "
+            + "$tcLine = '  FAIL ' + $tcName + ' : ' + $tcMsg; Write-Host $tcLine -ForegroundColor Red; Add-Content -Path $log -Value $tcLine } "
+            + "else { Write-Host ('  PASS ' + $tcName) -ForegroundColor Green } } }\n";
 
     /** Project-generator tcl script in the drivers root for an edition; null if none exists (tableau). */
     private static String tclFor(String edition) {

@@ -16,6 +16,13 @@ Offline JDBC tests (dates/times, `CorrectDateTime`, `Filter_Date*`, timestamps, 
 - Never pause to ask "continue" — run every step end-to-end automatically.
 - Never ask the user to paste terminal output — read it from disk.
 - Never run the whole suite from the command line — the full suite runs in IntelliJ; read results from the test history folder. EXCEPTION (debugging): you may run ONE targeted test at a time for real-time debugging: `make run_tests -D UNIT_TEST_PATTERN=<class>#<method>` from `<Release>\<Provider>\jdbc` with `JAVA_TOOL_OPTIONS=-Duser.timezone=America/Chicago`, then read the stack trace / `tests\AntReport.xml` and the run log.
+- Running ONE test (verified 2026-12-21 on ProviderSalesforcePardot):
+  1. `cd <Drivers repo>\Release\<Provider>\jdbc`, then `make build_tests` (rebuilds the tests jar; needed after any test edit).
+  2. `make run_tests -D 'UNIT_TEST_PATTERN=tests.<Class>#<method>'` (quote it so PowerShell keeps `#`). Use the JUnit method name exactly as in the .java source, usually lowercase `test_...`; the report/NUnit name `Test_...` gives "No tests found matching method name".
+  3. IGNORE the console line `run_tests  target does not exist`. It is a harmless make warning; the test still runs (a single test takes about 2-5 s). The console shows no pass/fail.
+  4. Read the result from `<Release>\<Provider>\jdbc\tests\AntReport.xml`: `<failure message=...>` plus the stack trace means failed; no `<failure>` means passed; `No tests found matching method name` means the pattern or the method name is wrong. Copy the file if you run a second test, as each run overwrites it.
+  5. Run from the user's Terminal panel, not a sandboxed shell (Java needs loopback sockets).
+- Never conclude "no test results" from the make console output alone; always open `tests\AntReport.xml` first.
 - Never touch `changelog.md` (any case/dir). Never edit `Provider*J` directories.
 - Java 1.6 only — no lambdas, `var`, records, `Map.of`, `List.of`, modern switch.
 
