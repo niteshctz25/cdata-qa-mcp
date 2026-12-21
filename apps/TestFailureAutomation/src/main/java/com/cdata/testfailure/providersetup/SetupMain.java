@@ -157,6 +157,19 @@ public final class SetupMain {
         return null;
     }
 
+    /** True if the provider's batch log for this action contains the given text. */
+    private static boolean logContains(String provider, String action, String text) {
+        try {
+            String label = ("Setup".equals(action) ? "setup" : action).replaceAll("[^A-Za-z0-9]+", "-");
+            java.nio.file.Path f = java.nio.file.Paths.get(System.getProperty("user.home"), "Downloads",
+                    "batch-" + provider + "-" + label + "-" + java.time.LocalDate.now() + ".log");
+            return java.nio.file.Files.exists(f)
+                    && java.nio.file.Files.readString(f, java.nio.charset.StandardCharsets.UTF_8).contains(text);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     static void runSequential(DebugSetupService service, SetupInput input) {
         service.setSequentialBatch(true);
         java.util.List<String> providers = input.providerNames();
@@ -187,8 +200,15 @@ public final class SetupMain {
             long mins = (System.currentTimeMillis() - t0) / 60000;
             String logProblem = r.success() ? scanBatchLog(provider, input.action()) : null;
             boolean ok = r.success() && logProblem == null;
+            boolean testRun = UIHandler.ACTION_TESTS.equals(input.action());
+            boolean passed = ok && testRun && logContains(provider, input.action(), "All tests passed");
+            if (testRun && ok && !passed) ok = false; // finished but no explicit pass marker: don't claim success
             String line = (ok ? "✓ " : "✗ ") + provider + " — " + input.action()
-                    + (ok ? " finished" : r.success() ? " FAILED: " + logProblem : " failed: " + r.failedStep())
+                    + (passed ? ": all tests passed"
+                       : ok ? " finished"
+                       : r.success() && logProblem != null ? ": TESTS FAILED / PROBLEM — " + logProblem
+                       : r.success() ? ": finished but no pass result found, check the log"
+                       : " failed: " + r.failedStep())
                     + " (" + mins + " min)";
             System.out.println(line);
             summary.add(line);
