@@ -298,7 +298,14 @@ public final class DebugSetupService {
                 java.util.List<String> patterns = new java.util.ArrayList<>();
                 if (jdbcEd) {
                     for (String t : pattern.split(",")) {
-                        if (!t.trim().isEmpty()) patterns.add(t.trim());
+                        String p = t.trim();
+                        if (p.isEmpty()) continue;
+                        // The runner needs class#method; a report-style Class.Method matches nothing ("No tests executed").
+                        if (!p.contains("#") && p.indexOf('.') > 0 && !p.endsWith(".")) {
+                            int d = p.lastIndexOf('.');
+                            p = p.substring(0, d) + "#" + p.substring(d + 1);
+                        }
+                        patterns.add(p);
                     }
                 }
                 if (patterns.size() > 1) {
