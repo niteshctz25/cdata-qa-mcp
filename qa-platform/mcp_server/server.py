@@ -118,7 +118,7 @@ def validate_rule_change(proposal: dict) -> str:
 @mcp.tool()
 def submit_rule_change(title: str, proposal: dict, requested_by: str, skill: str, as_draft: bool = False) -> str:
     """Propose a change (PENDING_REVIEW, or DRAFT if as_draft). requested_by = the requester's name (required).
-    skill = which feature it belongs to (required): static-driver-testing | fix-provider-build | phase-2-provider-setup | qa-verify-ticket | all.
+    skill = which feature it belongs to (required): static-driver-testing | fix-provider-build | phase-2-provider-setup | qa-verify-ticket | new-feature (needs a new skill/feature; name it in the title) | all.
     Never edits published rules."""
     return _call("qa_submit_change", title, proposal, not as_draft, requested_by, skill)
 
