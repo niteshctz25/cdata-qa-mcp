@@ -93,7 +93,7 @@ public final class SetupMain {
             if (UIHandler.ACTION_TESTS.equals(input.action())) {
                 String prefill = failedTestsFromReport(input.providerName(), input.version(), input.edition());
                 String p = UIHandler.promptText(
-                        "UNIT_TEST_PATTERN (comma-separated, e.g. tests.OfflineTests#testFoo).\n"
+                        "UNIT_TEST_PATTERN (comma-separated, e.g. tests.OfflineTests#testFoo; Class.Method is auto-converted to Class#Method).\n"
                                 + "Pre-filled with failed tests from the report; clear it to run all tests:",
                         "Run tests", prefill);
                 if (p != null) pattern = p;
