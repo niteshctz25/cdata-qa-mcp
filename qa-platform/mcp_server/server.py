@@ -116,15 +116,17 @@ def validate_rule_change(proposal: dict) -> str:
 
 
 @mcp.tool()
-def submit_rule_change(title: str, proposal: dict, requested_by: str, as_draft: bool = False) -> str:
-    """Propose a change (PENDING_REVIEW, or DRAFT if as_draft). requested_by = the requester's name (required). Never edits published rules."""
-    return _call("qa_submit_change", title, proposal, not as_draft, requested_by)
+def submit_rule_change(title: str, proposal: dict, requested_by: str, skill: str, as_draft: bool = False) -> str:
+    """Propose a change (PENDING_REVIEW, or DRAFT if as_draft). requested_by = the requester's name (required).
+    skill = which feature it belongs to (required): static-driver-testing | fix-provider-build | phase-2-provider-setup | qa-verify-ticket | all.
+    Never edits published rules."""
+    return _call("qa_submit_change", title, proposal, not as_draft, requested_by, skill)
 
 
 @mcp.tool()
-def update_draft_change(change_id: int, proposal: dict, requested_by: str, submit: bool = False) -> str:
-    """Edit a DRAFT / PENDING change you requested (the same name); submit=True sends it for review."""
-    return _call("qa_update_draft", change_id, proposal, submit, requested_by)
+def update_draft_change(change_id: int, proposal: dict, requested_by: str, submit: bool = False, skill: str = "") -> str:
+    """Edit a DRAFT / PENDING change you requested (the same name); submit=True sends it for review. skill is optional (empty keeps the current one)."""
+    return _call("qa_update_draft", change_id, proposal, submit, requested_by, skill or None)
 
 
 @mcp.tool()

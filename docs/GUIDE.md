@@ -74,7 +74,7 @@ Type `/qa propose` with the idea **and where it comes from** (a help page or tic
 ```
 /qa propose add NOT LIKE for VARCHAR filterable columns, source: help.htm Data Model
 ```
-Claude asks for your name (so the admin knows who requested it), checks the idea and shows the result, then submits it after you say yes. A QA admin reviews it, and once it is published every team member gets it automatically. `/qa mine <your name>` shows its status.
+Claude asks for your name (so the admin knows who requested it) and which skill the change is for: `static-driver-testing`, `fix-provider-build`, `phase-2-provider-setup`, `qa-verify-ticket`, or `all` if it applies to every skill. Both are shown to the admin on the request. Claude then checks the idea and shows the result, then submits it after you say yes. A QA admin reviews it, and once it is published every team member gets it automatically. `/qa mine <your name>` shows its status.
 
 ---
 
