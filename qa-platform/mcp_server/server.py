@@ -30,7 +30,7 @@ def _call(fn: str, *args):
     return json.dumps(rows[0][0], default=str)
 
 
-_JSONB_ARGS = {"qa_submit_change": {2}, "qa_update_draft": {2}, "qa_validate_change": {1}}
+_JSONB_ARGS = {"qa_submit_change": {2, 6}, "qa_update_draft": {2, 6}, "qa_validate_change": {1}}
 
 
 def _cast_sql(fn: str, n: int) -> str:
@@ -116,17 +116,23 @@ def validate_rule_change(proposal: dict) -> str:
 
 
 @mcp.tool()
-def submit_rule_change(title: str, proposal: dict, requested_by: str, skill: str, as_draft: bool = False) -> str:
+def submit_rule_change(title: str, proposal: dict, requested_by: str, skill: str,
+                       locations: list = None, code_ref: str = "", as_draft: bool = False) -> str:
     """Propose a change (PENDING_REVIEW, or DRAFT if as_draft). requested_by = the requester's name (required).
     skill = which feature it belongs to (required): static-driver-testing | fix-provider-build | phase-2-provider-setup | qa-verify-ticket | new-feature (needs a new skill/feature; name it in the title) | all.
+    locations = where in the code the feature is implemented or tested (required unless skill is new-feature):
+      [{"kind": "skill|script|app|sql|doc", "path": "skills/qa-verify-ticket/SKILL.md", "lines": "38-41", "note": "what is there / what is missing"}].
+      Paths are relative to the repository root. code_ref = the git commit (short sha) those line numbers refer to.
     Never edits published rules."""
-    return _call("qa_submit_change", title, proposal, not as_draft, requested_by, skill)
+    return _call("qa_submit_change", title, proposal, not as_draft, requested_by, skill, locations or [], code_ref or None)
 
 
 @mcp.tool()
-def update_draft_change(change_id: int, proposal: dict, requested_by: str, submit: bool = False, skill: str = "") -> str:
-    """Edit a DRAFT / PENDING change you requested (the same name); submit=True sends it for review. skill is optional (empty keeps the current one)."""
-    return _call("qa_update_draft", change_id, proposal, submit, requested_by, skill or None)
+def update_draft_change(change_id: int, proposal: dict, requested_by: str, submit: bool = False, skill: str = "",
+                        locations: list = None, code_ref: str = "") -> str:
+    """Edit a DRAFT / PENDING change you requested (the same name); submit=True sends it for review.
+    skill, locations and code_ref are optional (left out keeps the current value)."""
+    return _call("qa_update_draft", change_id, proposal, submit, requested_by, skill or None, locations, code_ref or None)
 
 
 @mcp.tool()

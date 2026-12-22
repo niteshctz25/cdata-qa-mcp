@@ -76,6 +76,8 @@ Type `/qa propose` with the idea **and where it comes from** (a help page or tic
 ```
 Claude asks for your name (so the admin knows who requested it) and where it should be implemented: `static-driver-testing` (driver testing), `phase-2-provider-setup` (test failures), `fix-provider-build` (build failures), `qa-verify-ticket` (ticket verification), `new-feature` (a new skill or feature that doesn't exist yet; you give it a name), or `all` if it applies to every skill. Both are shown to the admin on the request. Claude then checks the idea and shows the result, then submits it after you say yes. A QA admin reviews it, and once it is published every team member gets it automatically. `/qa mine <your name>` shows its status.
 
+Before it submits, Claude also searches your local copy of this repository for the exact places where the feature is implemented or tested (a skill section, a script, app code), and for where coverage is missing. It lists each place as a file path, line numbers and a one-line note, plus the git commit the line numbers refer to. Check that list and correct it. The admin then reviews not only which skill is affected but the exact lines to change. Locations are required, except when you choose `new-feature`. Before anything is sent, a review window shows everything that will be submitted (title, your name, skill, source, the change, the check result, and each code location). Choose Submit, Change something or Cancel. Tip: `git pull` and commit or stash your changes first so the line numbers match what the admin sees.
+
 ---
 
 ## 3. Update or add something
