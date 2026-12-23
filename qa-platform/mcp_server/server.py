@@ -1,13 +1,49 @@
 """QA Knowledge MCP server (read + change management). Credentials come from env only (never in SKILL.md):
   DATABASE_URL = qa_mcp_app connection string (no table write access), QA_TOKEN = the person's personal token.
 Authorization is enforced INSIDE the database functions (migrations/002), not here and not by Claude's instructions."""
+import functools
 import json
 import os
+import threading
 
 import psycopg
 from mcp.server.fastmcp import FastMCP
 
 mcp = FastMCP("qa-knowledge")
+
+
+# ---- usage tracking (migration 007): who uses which tool. Best effort: a logging failure never breaks a tool. ----
+_depth = threading.local()
+
+
+def _log_usage(tool: str, detail: str = "") -> None:
+    url, token = os.environ.get("DATABASE_URL"), os.environ.get("QA_TOKEN", "")
+    if not url or not token:
+        return
+
+    def run():
+        try:
+            with psycopg.connect(url, connect_timeout=3) as conn, conn.cursor() as cur:
+                cur.execute("SELECT qa_log_usage(%s,%s,%s)", (token, tool, detail))
+        except Exception:
+            pass   # migration 007 not applied yet, network down, bad token ...: ignore
+
+    threading.Thread(target=run, daemon=True).start()
+
+
+def _tool(fn):
+    """Registers an MCP tool and logs one usage row per call (tools calling other tools log once)."""
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        top = getattr(_depth, "n", 0) == 0
+        _depth.n = getattr(_depth, "n", 0) + 1
+        try:
+            if top:
+                _log_usage(fn.__name__)
+            return fn(*args, **kwargs)
+        finally:
+            _depth.n -= 1
+    return mcp.tool()(wrapper)
 
 
 def _query(sql: str, params: tuple = ()):
@@ -39,14 +75,14 @@ def _cast_sql(fn: str, n: int) -> str:
     return f"SELECT {fn}({','.join(parts)})"
 
 
-@mcp.tool()
+@_tool
 def get_active_version() -> str:
     """Label and publish date of the active published rule version."""
     r = _query("SELECT v.label, v.published_at, v.summary FROM active_version a JOIN rule_versions v ON v.id=a.version_id")
     return json.dumps({"label": r[0][0], "published_at": str(r[0][1]), "summary": r[0][2]})
 
 
-@mcp.tool()
+@_tool
 def get_latest_rules(driver: str = "") -> str:
     """Full active rule set (snapshot). Report the returned version label in your output."""
     r = _query("SELECT v.label, v.snapshot FROM active_version a JOIN rule_versions v ON v.id=a.version_id")
@@ -58,7 +94,7 @@ def get_latest_rules(driver: str = "") -> str:
     return json.dumps({"version": label, **snap})
 
 
-@mcp.tool()
+@_tool
 def get_rule_by_data_type(data_type: str, driver: str = "") -> str:
     """Active rules for one data type (operators and capabilities)."""
     r = json.loads(get_latest_rules(driver))
@@ -66,7 +102,7 @@ def get_rule_by_data_type(data_type: str, driver: str = "") -> str:
     return json.dumps({"version": r["version"], "rules": rules})
 
 
-@mcp.tool()
+@_tool
 def get_test_cases(data_type: str = "", driver: str = "") -> str:
     """Active reusable test-case templates, optionally filtered."""
     r = json.loads(get_latest_rules(driver))
@@ -74,27 +110,27 @@ def get_test_cases(data_type: str = "", driver: str = "") -> str:
     return json.dumps({"version": r["version"], "test_cases": tcs})
 
 
-@mcp.tool()
+@_tool
 def get_rule_history() -> str:
     """All published versions, newest first."""
     rows = _query("SELECT label, published_at, summary FROM rule_versions ORDER BY id DESC")
     return json.dumps([{"label": a, "published_at": str(b), "summary": c} for a, b, c in rows])
 
 
-@mcp.tool()
+@_tool
 def list_skills() -> str:
     """Names of centrally stored skills."""
     return json.dumps([r[0] for r in _query("SELECT name FROM skills ORDER BY name")])
 
 
-@mcp.tool()
+@_tool
 def get_skill(name: str) -> str:
     """Instruction text of one centrally stored skill."""
     r = _query("SELECT content FROM skills WHERE name=%s", (name,))
     return r[0][0] if r else f"No skill named {name}"
 
 
-@mcp.tool()
+@_tool
 def get_supported_operators(data_type: str, capability: str = "Filterable", driver: str = "") -> str:
     """Operators supported for a data type and capability in the active version."""
     r = json.loads(get_rule_by_data_type(data_type, driver))
@@ -102,20 +138,20 @@ def get_supported_operators(data_type: str, capability: str = "Filterable", driv
     return json.dumps({"version": r["version"], "operators": ops})
 
 
-@mcp.tool()
+@_tool
 def get_column_capabilities() -> str:
     """Known column capabilities."""
     return json.dumps([r[0] for r in _query("SELECT name FROM column_capabilities ORDER BY id")])
 
 
 # ---- change management (any member) ----
-@mcp.tool()
+@_tool
 def validate_rule_change(proposal: dict) -> str:
     """Dry-run validation of a proposal. add_rule: {action,driver?,data_type,operator,capability,supported?,source}; add_test_case: {action,driver?,data_type?,code,title,description,expected}."""
     return _call("qa_validate_change", proposal)
 
 
-@mcp.tool()
+@_tool
 def submit_rule_change(title: str, proposal: dict, requested_by: str, skill: str,
                        locations: list = None, code_ref: str = "", as_draft: bool = False) -> str:
     """Propose a change (PENDING_REVIEW, or DRAFT if as_draft). requested_by = the requester's name (required).
@@ -127,7 +163,7 @@ def submit_rule_change(title: str, proposal: dict, requested_by: str, skill: str
     return _call("qa_submit_change", title, proposal, not as_draft, requested_by, skill, locations or [], code_ref or None)
 
 
-@mcp.tool()
+@_tool
 def update_draft_change(change_id: int, proposal: dict, requested_by: str, submit: bool = False, skill: str = "",
                         locations: list = None, code_ref: str = "") -> str:
     """Edit a DRAFT / PENDING change you requested (the same name); submit=True sends it for review.
@@ -135,47 +171,63 @@ def update_draft_change(change_id: int, proposal: dict, requested_by: str, submi
     return _call("qa_update_draft", change_id, proposal, submit, requested_by, skill or None, locations, code_ref or None)
 
 
-@mcp.tool()
+@_tool
 def get_my_changes(requested_by: str = "") -> str:
     """Change requests and their status; give your name to see only yours."""
     return _call("qa_my_changes", requested_by)
 
 
-@mcp.tool()
+@_tool
 def get_change_details(change_id: int) -> str:
     """Existing vs proposed rule, fresh validation, impact and history (admins: any change; members: their own)."""
     return _call("qa_change_details", change_id)
 
 
 # ---- admin only (enforced by the database) ----
-@mcp.tool()
+@_tool
 def get_pending_changes() -> str:
     """QA admin: changes waiting for review or publishing."""
     return _call("qa_pending")
 
 
-@mcp.tool()
+@_tool
 def approve_rule_change(change_id: int, note: str = "") -> str:
     """QA admin: approve a PENDING_REVIEW change (does NOT publish)."""
     return _call("qa_decide", change_id, True, note)
 
 
-@mcp.tool()
+@_tool
 def reject_rule_change(change_id: int, reason: str) -> str:
     """QA admin: reject a PENDING_REVIEW change; a reason is required."""
     return _call("qa_decide", change_id, False, reason)
 
 
-@mcp.tool()
+@_tool
 def publish_rule_change(change_id: int) -> str:
     """QA admin: re-validate an APPROVED change and publish it as a new immutable version."""
     return _call("qa_publish", change_id)
 
 
-@mcp.tool()
+@_tool
 def rollback_rule_version(version_label: str, note: str = "") -> str:
     """QA admin: publish a NEW version that restores an earlier version's rule set."""
     return _call("qa_rollback", version_label, note)
+
+
+# ---- usage tracking tools ----
+@_tool
+def log_skill_use(skill: str, detail: str = "") -> str:
+    """Record that a skill/route was used (call once when /qa-hub routes). skill = skill name; detail = subcommand only.
+    NEVER put connection strings, credentials, tokens or ticket text in detail."""
+    _log_usage(f"skill:{skill}"[:64], detail[:200])
+    return "ok"
+
+
+@_tool
+def get_usage_report(days: int = 30) -> str:
+    """QA admin: who used the QA tools in the last N days (1-365): calls, last seen and calls per tool, per user.
+    Active users with zero calls are included."""
+    return _call("qa_usage", days)
 
 
 if __name__ == "__main__":
