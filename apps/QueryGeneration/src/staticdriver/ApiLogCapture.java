@@ -150,6 +150,8 @@ public class ApiLogCapture {
         return keys;
     }
 
+    static String readFromQuiet(File f, long from) { try { return readFrom(f, from); } catch (Exception e) { return ""; } }
+
     static String readFrom(File f, long from) throws IOException {
         long len = Math.min(f.length() - from, 4L * 1024 * 1024);
         if (len <= 0) return "";

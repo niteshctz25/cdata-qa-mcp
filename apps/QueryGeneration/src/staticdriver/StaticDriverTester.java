@@ -70,13 +70,14 @@ public class StaticDriverTester {
         }
 
         Map<String, String> sysTableTypes = new HashMap<>();   // lower name -> TABLE/VIEW
+        Map<String, String> origNames = new HashMap<>();
         try (Statement st = c.createStatement();
              ResultSet rs = st.executeQuery("SELECT TableName, TableType FROM sys_tables")) {
-            while (rs.next()) sysTableTypes.put(rs.getString(1).toLowerCase(), rs.getString(2));
+            while (rs.next()) { sysTableTypes.put(rs.getString(1).toLowerCase(), rs.getString(2)); origNames.put(rs.getString(1).toLowerCase(), rs.getString(1)); }
         } catch (Exception e) {
             try (Statement st = c.createStatement();
                  ResultSet rs = st.executeQuery("SELECT TableName FROM sys_tables")) {
-                while (rs.next()) sysTableTypes.put(rs.getString(1).toLowerCase(), "TABLE");
+                while (rs.next()) { sysTableTypes.put(rs.getString(1).toLowerCase(), "TABLE"); origNames.put(rs.getString(1).toLowerCase(), rs.getString(1)); }
             } catch (Exception ignored) {}
         }
         // RSD file / title names can differ from the SQL object name (e.g. DealsInternal.rsd backs table Deals):
@@ -97,6 +98,24 @@ public class StaticDriverTester {
         }
         parsed = mapped;
         for (TableMetadata t : parsed) parsedNames.add(t.getTableName().toLowerCase());
+        // Objects listed in sys_tables but without an RSD (dynamic / semi-dynamic): build their metadata from
+        // sys_tablecolumns, else from the result set of SELECT * ... LIMIT 1. Nothing is created on the account.
+        List<String> dynNames = new ArrayList<>();
+        for (String n : sysTableTypes.keySet()) if (!n.startsWith("sys_") && !parsedNames.contains(n)) dynNames.add(n);
+        if (!dynNames.isEmpty()) {
+            Map<String, List<ColumnMetadata>> cols = sysColumns(c, new HashSet<>(dynNames));
+            List<TableMetadata> built = new ArrayList<>(parsed);
+            for (String n : dynNames) {
+                List<ColumnMetadata> cl = cols.get(n);
+                String how = "sys_tablecolumns";
+                if (cl == null || cl.isEmpty()) { cl = resultSetColumns(c, origNames.getOrDefault(n, n)); how = "result set"; }
+                if (cl == null || cl.isEmpty()) continue;
+                TableMetadata dt = new TableMetadata(origNames.getOrDefault(n, n), cl, true);
+                built.add(dt); parsedNames.add(n);
+                run.renamed.add(n + " (metadata from " + how + ")");
+            }
+            parsed = built;
+        }
         int sysOnly = 0;
         for (String n : sysTableTypes.keySet()) if (!n.startsWith("sys_") && !parsedNames.contains(n)) sysOnly++;
 
@@ -104,6 +123,44 @@ public class StaticDriverTester {
         L.tables = parsed; L.sysTypes = sysTableTypes; L.sysOnly = sysOnly;
         ALL_TABLES = parsed;
         return L;
+    }
+
+    /** Column metadata for dynamic objects from sys_tablecolumns, keyed by lower-case table name. Columns are matched by name
+     *  with what SELECT * returns later; type = sys DataType, key / read-only flags when the driver reports them. */
+    static Map<String, List<ColumnMetadata>> sysColumns(Connection c, Set<String> wanted) {
+        Map<String, List<ColumnMetadata>> out = new HashMap<>();
+        try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery("SELECT * FROM sys_tablecolumns")) {
+            ResultSetMetaData m = rs.getMetaData();
+            Map<String, Integer> ix = new HashMap<>();
+            for (int i = 1; i <= m.getColumnCount(); i++) ix.put(m.getColumnName(i).toLowerCase(), i);
+            Integer tn = ix.get("tablename"), cn = ix.get("columnname");
+            if (tn == null || cn == null) return out;
+            Integer dt = ix.containsKey("datatypename") ? ix.get("datatypename") : ix.get("datatype");
+            Integer key = ix.get("iskey"), ro = ix.get("isreadonly"), req = ix.get("isrequired"), desc = ix.get("description");
+            while (rs.next()) {
+                String t = String.valueOf(rs.getString(tn)).toLowerCase();
+                if (!wanted.contains(t)) continue;
+                String type = dt == null ? "string" : String.valueOf(rs.getString(dt)).toLowerCase();
+                boolean isKey = key != null && "true".equalsIgnoreCase(rs.getString(key));
+                boolean isRo = ro != null && "true".equalsIgnoreCase(rs.getString(ro));
+                boolean isReq = req != null && "true".equalsIgnoreCase(rs.getString(req)) && !isKey;
+                String d = desc == null ? "" : String.valueOf(rs.getString(desc));
+                // filterability is unknown for a dynamic object: treat every column as a candidate; the tests find where it is applied
+                out.computeIfAbsent(t, k -> new ArrayList<>()).add(new ColumnMetadata(rs.getString(cn), type, isKey, isRo, true, false, false, "", true, d, isReq));
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    /** Fallback: names and JDBC types from an empty result of SELECT * (no rows needed). */
+    static List<ColumnMetadata> resultSetColumns(Connection c, String table) {
+        List<ColumnMetadata> out = new ArrayList<>();
+        try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery("SELECT * FROM [" + table + "] LIMIT 1")) {
+            ResultSetMetaData m = rs.getMetaData();
+            for (int i = 1; i <= m.getColumnCount(); i++)
+                out.add(new ColumnMetadata(m.getColumnName(i), String.valueOf(m.getColumnTypeName(i)).toLowerCase(), false, false, true, false, false, "", true, "", false));
+        } catch (Exception ignored) {}
+        return out;
     }
 
     /** Tests the RSD-backed objects selected by {@code only} (all when empty). */
@@ -175,28 +232,46 @@ public class StaticDriverTester {
         long from = size(logFile);
         Map<String, String[]> reqVals = resolveRequired(t);
         String reqWhere = requiredWhere(t, reqVals);
-        String baseSql = "SELECT * FROM [" + tbl + "]" + (reqWhere.isEmpty() ? "" : " WHERE " + reqWhere);
+        String baseSql = "";
         TestRecord base = new TestRecord();
-        base.category = "Baseline"; base.query = baseSql + ";";
-        try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(baseSql)) {
-            ResultSetMetaData m = rs.getMetaData();
-            int cc = m.getColumnCount();
-            for (int i = 1; i <= cc; i++) baseCols.add(m.getColumnName(i));
-            while (rs.next()) {
-                if (maxBaseline > 0 && baseRows.size() >= maxBaseline) { complete = false; break; }
-                String[] row = new String[cc];
-                for (int i = 0; i < cc; i++) row[i] = rs.getString(i + 1);
-                baseRows.add(row);
+        List<String> discoveredNotes = new ArrayList<>();
+        for (int attempt = 0; attempt < 4; attempt++) {
+            baseSql = "SELECT * FROM [" + tbl + "]" + (reqWhere.isEmpty() ? "" : " WHERE " + reqWhere);
+            base = new TestRecord();
+            baseCols.clear(); baseRows.clear(); complete = true;
+            base.category = "Baseline"; base.query = baseSql + ";";
+            try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(baseSql)) {
+                ResultSetMetaData m = rs.getMetaData();
+                int cc = m.getColumnCount();
+                for (int i = 1; i <= cc; i++) baseCols.add(m.getColumnName(i));
+                while (rs.next()) {
+                    if (maxBaseline > 0 && baseRows.size() >= maxBaseline) { complete = false; break; }
+                    String[] row = new String[cc];
+                    for (int i = 0; i < cc; i++) row[i] = rs.getString(i + 1);
+                    baseRows.add(row);
+                }
+                base.status = baseRows.isEmpty() ? "WARN" : "PASS";
+                base.actualRows = baseRows.size();
+                base.result = baseRows.size() + " row(s) returned" + (complete ? "" : " (capped)");
+                base.comments = baseRows.isEmpty() ? "Table returned no rows — filters cannot be verified against data." : "Baseline for all filter checks.";
+                if (!discoveredNotes.isEmpty()) base.comments += " Required filter(s) found automatically: " + String.join("; ", discoveredNotes) + ".";
+            } catch (Exception e) {
+                complete = false;
+                base.status = "FAIL"; base.error = msg(e); base.result = "ERROR: " + base.error;
+                base.comments = errorQuality(base.error);
+                tr.baselineError = base.error;
+                String note = discoverRequired(c, t, base.error, reqVals);
+                if (note != null) {
+                    discoveredNotes.add(note);
+                    reqWhere = requiredWhere(t, reqVals);
+                    tr.baselineError = "";
+                    base.request = "";
+                    continue;                      // retry the baseline with the discovered filter
+                }
+                if (attempt > 0 && reqVals.size() > 0)
+                    base.comments += " Tried required filter(s) " + String.join("; ", discoveredNotes) + " but the query still failed; enter a valid value in the UI.";
             }
-            base.status = baseRows.isEmpty() ? "WARN" : "PASS";
-            base.actualRows = baseRows.size();
-            base.result = baseRows.size() + " row(s) returned" + (complete ? "" : " (capped)");
-            base.comments = baseRows.isEmpty() ? "Table returned no rows — filters cannot be verified against data." : "Baseline for all filter checks.";
-        } catch (Exception e) {
-            complete = false;
-            base.status = "FAIL"; base.error = msg(e); base.result = "ERROR: " + base.error;
-            base.comments = errorQuality(base.error);
-            tr.baselineError = base.error;
+            break;
         }
         base.request = captureRequest(logFile, from, logWait);
         String baselineRequest = base.request;
@@ -255,6 +330,9 @@ public class StaticDriverTester {
             if (!join && !agg) for (String col : ResultValidator.filterColumns(q)) tr.testedColumns.add(col.toLowerCase());
             marker = null;
         }
+        // remaining QA-skill checks, built on top of the runs above (missing date operators, path params, boolean variants, solo counts)
+        tr.records.addAll(ExtraChecks.run(c, t, tbl, baseCols, baseRows, tr.baselineComplete, sample, reqWhere, baselineRequest, logFile, logWait, new ArrayList<>(tr.records)));
+        ExtraChecks.postProcess(t, tr.records);
     }
 
     static boolean isAggregate(String q) {
@@ -356,6 +434,31 @@ public class StaticDriverTester {
                     } else if (!"FAIL".equals(r.faStatus)) {
                         r.status = r.actualRows != null && r.actualRows > 0 || input ? "PASS" : "WARN";
                     }
+                }
+                out.add(r);
+            }
+            // E2 / E3 (edge rows): a value that cannot exist, and the empty string. 0 rows is only a PASS when the API
+            // itself answered 404; any other API error is shown as it is, never turned into "0 rows".
+            List<String> edge = new ArrayList<>();
+            if (type.equals("numeric")) edge.add("= -99999");
+            else { edge.add("= '00000_does_not_exist'"); edge.add("= ''"); }
+            for (String e : edge) {
+                String q = "SELECT * FROM [" + tbl + "] WHERE " + pre + ref + " " + e + ";";
+                long from = logFile.length();
+                TestRecord r = execute(c, t, q, "-- @edge", baseCols, baseRows, complete, baselineRequest, logFile, logWait);
+                String slice = ApiLogCapture.readFromQuiet(logFile, from).toLowerCase();
+                boolean api404 = slice.contains(" 404") || slice.contains("status: 404") || slice.contains("\"404\"") || slice.contains("not found");
+                r.category = e.equals("= ''") ? "Edge: empty string" : "Edge: non-existing value";
+                if (!r.error.isEmpty()) {
+                    r.status = "WARN";
+                    r.comments = "The API returned an error and the driver exposed it as it is (shown in Result). Confirm it is the API's own response: " + r.comments;
+                } else if (r.actualRows != null && r.actualRows == 0) {
+                    r.status = api404 ? "PASS" : "WARN";
+                    r.comments = api404 ? "0 rows returned because the API answered 404 for the value (expected)."
+                                        : "0 rows returned but no 404 was seen in the log - the filter may have been evaluated by the driver; confirm the API response. " + r.comments;
+                } else if (r.actualRows != null) {
+                    r.status = "FAIL";
+                    r.comments = "BUG: " + r.actualRows + " row(s) returned for a value that cannot exist. " + r.comments;
                 }
                 out.add(r);
             }
@@ -549,7 +652,7 @@ public class StaticDriverTester {
 
     private static final Map<String, JoinValidator.Table> JOIN_TABLES = new HashMap<>();
 
-    private static TestRecord execute(Connection c, TableMetadata t, String query, String marker, List<String> baseCols,
+    static TestRecord execute(Connection c, TableMetadata t, String query, String marker, List<String> baseCols,
                                       List<String[]> baseRows, boolean baselineComplete,
                                       String baselineRequest, File logFile, long logWait) {
         TestRecord r = new TestRecord();
@@ -834,6 +937,46 @@ public class StaticDriverTester {
             if (v != null) out.put(c.getName(), v);
         }
         return out;
+    }
+
+
+    private static final String[] REQ_MARKERS = {"required", "mandatory", "must be", "must specify", "must provide", "missing", "specify", "please provide", "filter"};
+
+    /** The baseline failed: when the message names a column of this object as required, give it a value
+     *  (user seed, value from an already-tested object, allowed value, type-based guess), mark it required and
+     *  return a short note describing where the value came from. null = nothing to add. */
+    private static String discoverRequired(Connection c, TableMetadata t, String error, Map<String, String[]> reqVals) {
+        if (error == null || error.isEmpty()) return null;
+        String low = error.toLowerCase();
+        boolean marker = false;
+        for (String m : REQ_MARKERS) if (low.contains(m)) { marker = true; break; }
+        if (!marker) return null;
+        for (ColumnMetadata col : t.getColumns()) {
+            if (col.isInputOnly() && !low.contains(col.getName().toLowerCase())) continue;
+            String n = col.getName().toLowerCase();
+            if (reqVals.containsKey(col.getName())) continue;
+            if (!java.util.regex.Pattern.compile("(?<![a-z0-9_])" + java.util.regex.Pattern.quote(n) + "(?![a-z0-9_])").matcher(low).find()) continue;
+            String key = (t.getTableName() + "." + col.getName()).toLowerCase();
+            String seed = REQ_SEEDS.get(key); if (seed == null) seed = REQ_SEEDS.get("*." + n);
+            String[] v = null; String src = null;
+            if (seed != null) { v = new String[]{seed, seed}; src = "value entered in the UI"; }
+            if (v == null) { v = poolValue(t, col); if (v != null) src = "real value from an already-tested object"; }
+            if (v == null && !col.getAllowedValues().isEmpty()) {
+                List<String> av = col.getAllowedValues();
+                v = new String[]{av.get(0), av.size() > 1 ? av.get(1) : av.get(0)}; src = "allowed value from the schema";
+            }
+            if (v == null) {
+                String d = col.getDisplayType();
+                if (d.equals("numeric")) { v = new String[]{"1", "1"}; src = "numeric guess"; }
+                else if (d.equals("boolean")) { v = new String[]{"true", "true"}; src = "boolean guess"; }
+                else if (d.contains("date")) { String x = java.time.LocalDate.now().minusDays(30).toString(); v = new String[]{x, x}; src = "date guess (30 days ago)"; }
+            }
+            if (v == null) continue;
+            col.setRequired(true);
+            reqVals.put(col.getName(), v);
+            return "[" + col.getName() + "] = " + v[0] + " (named as required in the error; " + src + ")";
+        }
+        return null;
     }
 
     private static String requiredWhere(TableMetadata t, Map<String, String[]> vals) {

@@ -13,6 +13,7 @@ public class TestRecord {
     public Integer actualRows;       // null when the query errored
     public String pushdown = "";     // Server-side | Client-side | Partial | Not determinable
     public String request  = "";     // outgoing API request captured from the driver log
+    public String aiComment = "";    // AI-written query-vs-API-request-vs-result mismatch note, filled right after the query ran
     public String error    = "";     // exception message, if any
 
     public String faStatus = "", faAnalysis = "";   // filter-handling verdict + API analysis text (see FilterAnalysis)

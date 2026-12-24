@@ -56,7 +56,7 @@ final class StaticUi {
     TYPES.forEach(function(t){h+='<label class="'+(st.types.has(t[0])?'on':'')+'"><input type="checkbox" data-sty="'+t[0]+'"'+(st.types.has(t[0])?' checked':'')+'>'+t[1]+'</label>';});
     h+='</div>'+(st.err?'<div class="op-warn">'+esc(st.err)+'</div>':'')+'</div>';
     h+='<div class="st-two">';
-    TYPES.forEach(function(t){ if(t[0]!=='auth'&&st.types.has(t[0])) h+=picker(t[0],t[1]); });
+    TYPES.forEach(function(t){ if(t[0]!=='auth'&&t[0]!=='datamodel'&&st.types.has(t[0])) h+=picker(t[0],t[1]); });
     h+='</div>';
     if(st.types.has('proc')) h+='<div class="panel"><div class="panel-hd"><span class="t">Procedure options</span></div><div class="op-cfg">'
       +'<div><label>Parameter values (optional)</label><input id="stVals" placeholder="Id=abc123,Proc.Param=value"></div>'
@@ -72,7 +72,7 @@ final class StaticUi {
       +'<div class="grow"></div><span class="qcount" id="stProg"></span>'
       +'<button class="btn btn-ghost btn-lg hidden" id="stDl" data-stact="dl">&#128190; Download workbook</button></div><div id="stOut"></div>';
     s.innerHTML=h;
-    TYPES.forEach(function(t){ if(t[0]!=='auth'&&st.types.has(t[0])) fill(t[0]); });
+    TYPES.forEach(function(t){ if(t[0]!=='auth'&&t[0]!=='datamodel'&&st.types.has(t[0])) fill(t[0]); });
     out(); prog();
   }
   function picker(k,title){

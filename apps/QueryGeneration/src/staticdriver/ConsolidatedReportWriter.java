@@ -27,6 +27,8 @@ public class ConsolidatedReportWriter {
         public List<TestRecord> procs = new ArrayList<>();
         public List<TestRecord> auth = new ArrayList<>();
         public List<TestRecord> props = new ArrayList<>();
+        public List<TestRecord> functions = new ArrayList<>();
+        public List<TestRecord> dataModel = new ArrayList<>();
     }
 
     private static final String[] OPS = {"SELECT", "INSERT", "UPDATE", "DELETE"};
@@ -38,6 +40,8 @@ public class ConsolidatedReportWriter {
             simple(wb, st, "Stored Procedures", "Stored Procedure", d.procs, d.driverVersion, true);
             simple(wb, st, "Authentication", "Property / Scenario", d.auth, d.driverVersion, false);
             simple(wb, st, "Driver-Specific Properties", "Property", d.props, d.driverVersion, false);
+            if (!d.dataModel.isEmpty()) simple(wb, st, "Data Model", "Table/View/Procedure", d.dataModel, d.driverVersion, false);
+            if (!d.functions.isEmpty()) functions(wb, st, d.functions, d.driverVersion);
             try (FileOutputStream fos = new FileOutputStream(file)) { wb.write(fos); }
         }
     }
@@ -65,9 +69,9 @@ public class ConsolidatedReportWriter {
     private static void crud(XSSFWorkbook wb, StaticReportWriter.Styles st, Data d) {
         Sheet sh = wb.createSheet("CRUD Operations");
         String[] h = {"S No.", "Driver Version", "Table/View", "Test Case", "Queries", "Status", "Result", "Comments",
-                      "API Request", "Server-side / Client-side Filtering", "Column", "Operator", "Category", "Expected Rows", "Actual Rows"};
+                      "API Request", "Server-side / Client-side Filtering", "Column", "Operator", "Category", "Expected Rows", "Actual Rows", "AI Comments"};
         StaticReportWriter.header(sh, st, h);
-        int[] w = {8, 16, 28, 14, 90, 10, 50, 80, 70, 26, 22, 18, 26, 14, 12};
+        int[] w = {8, 16, 28, 14, 90, 10, 50, 80, 70, 26, 22, 18, 26, 14, 12, 80};
         for (int i = 0; i < w.length; i++) sh.setColumnWidth(i, 256 * w[i]);
 
         LinkedHashMap<String, String> type = new LinkedHashMap<>();
@@ -112,6 +116,7 @@ public class ConsolidatedReportWriter {
                     StaticReportWriter.cell(row, 12, r.category, st.wrap);
                     if (r.expectedRows != null) StaticReportWriter.cell(row, 13, r.expectedRows, st.center); else StaticReportWriter.cell(row, 13, "n/a", st.center);
                     if (r.actualRows != null) StaticReportWriter.cell(row, 14, r.actualRows, st.center); else StaticReportWriter.cell(row, 14, r.error == null || r.error.isEmpty() ? "" : "error", st.center);
+                    StaticReportWriter.cell(row, 15, r.aiComment, st.wrap);
                 }
                 if (rn > opFirst) {
                     sh.getRow(opFirst).getCell(3).setCellValue(op);
@@ -166,6 +171,35 @@ public class ConsolidatedReportWriter {
                 sh.addMergedRegion(new CellRangeAddress(first, rn - 1, 1, 1));
                 sh.addMergedRegion(new CellRangeAddress(first, rn - 1, 2, 2));
             }
+        }
+        sh.createFreezePane(0, 1);
+        sh.setAutoFilter(new CellRangeAddress(0, Math.max(1, rn - 1), 0, h.length - 1));
+    }
+
+    // ── 5. Functions (SQL engine; run once, not per object) ──────────────────
+
+    private static void functions(XSSFWorkbook wb, StaticReportWriter.Styles st, List<TestRecord> recs, String version) {
+        Sheet sh = wb.createSheet("Functions");
+        String[] h = {"S No.", "Driver Version", "Group", "Test Case", "Queries", "Status", "Result", "Comments", "API Request", "Jira / Reference", "AI Comments"};
+        StaticReportWriter.header(sh, st, h);
+        int[] w = {8, 16, 22, 46, 90, 10, 40, 80, 50, 24, 80};
+        for (int i = 0; i < w.length; i++) sh.setColumnWidth(i, 256 * w[i]);
+        int rn = 1, sno = 1;
+        String lastGroup = null; int first = 1;
+        for (TestRecord r : recs) {
+            Row row = sh.createRow(rn++);
+            StaticReportWriter.cell(row, 0, sno++, st.center);
+            StaticReportWriter.cell(row, 1, version, st.center);
+            StaticReportWriter.cell(row, 2, r.category, st.table);
+            StaticReportWriter.cell(row, 3, r.testCase, st.testCase);
+            StaticReportWriter.cell(row, 4, r.query, st.wrap);
+            Cell sc = row.createCell(5);
+            sc.setCellValue(StaticReportWriter.label(r.status)); sc.setCellStyle(statusStyle(st, r.status));
+            StaticReportWriter.cell(row, 6, r.result, st.wrap);
+            StaticReportWriter.cell(row, 7, r.comments, st.wrap);
+            StaticReportWriter.cell(row, 8, r.request, st.wrap);
+            StaticReportWriter.cell(row, 9, r.operator, st.wrap);
+            StaticReportWriter.cell(row, 10, r.aiComment, st.wrap);
         }
         sh.createFreezePane(0, 1);
         sh.setAutoFilter(new CellRangeAddress(0, Math.max(1, rn - 1), 0, h.length - 1));
