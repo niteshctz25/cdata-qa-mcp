@@ -43,6 +43,7 @@ public class FunctionsJob {
                 log = File.createTempFile("functions_", ".log"); log.deleteOnExit();
                 c = loader.connect(StaticDriverTester.withLogging(conn, log.getAbsolutePath()));
                 try { version = c.getMetaData().getDriverVersion(); } catch (Exception ignored) {}
+                if (strCol == null || numCol == null || dateCol == null) fillFromDriver(c);   // dynamic object: no RSD, read its columns
                 FunctionTests.run(c, log, 100, table, strCol, numCol, dateCol, version, groups, () -> cancel, ai == null ? null : r -> r.aiComment = aiComment(ai, r), results);
                 status = cancel ? "cancelled" : "done";
             } catch (Throwable e) {
@@ -80,6 +81,20 @@ public class FunctionsJob {
         u.append("Expectation / verdict note: ").append(r.comments).append("\n");
         u.append("API requests sent: ").append(r.requestCount == 0 ? "none" : r.request == null ? "" : (r.request.length() > 600 ? r.request.substring(0, 600) + "..." : r.request)).append("\n");
         return ai.apply(AI_SYSTEM, u.toString());
+    }
+
+    /** Dynamic / no-RSD object: take the missing string / numeric / date column from sys_tablecolumns, else from the result set. */
+    void fillFromDriver(Connection c) {
+        if (table == null || table.isEmpty()) return;
+        List<ColumnMetadata> cl = StaticDriverTester.sysColumns(c, new HashSet<>(List.of(table.toLowerCase()))).get(table.toLowerCase());
+        if (cl == null || cl.isEmpty()) cl = StaticDriverTester.resultSetColumns(c, table);
+        if (cl == null) return;
+        for (ColumnMetadata k : cl) {
+            String f = OpsRunner.family(k.getXsType());
+            if (strCol == null && f.equals("string")) strCol = k.getName();
+            else if (numCol == null && f.equals("number")) numCol = k.getName();
+            else if (dateCol == null && f.equals("datetime")) dateCol = k.getName();
+        }
     }
 
     void pickColumns(List<TableMetadata> tables) {
