@@ -18,7 +18,7 @@ class JiraEnrichmentAgent {
 
     /** Summary terms that mark a ticket as being about a test/build failure (used for Raised and Fixed-today). */
     private static final String FAILURE_TERMS =
-            "Fix test|failing test|test failure|test case failure|Fix failing|RCA for|OfflineTests|fails in|ARCESB|libs update|Invalid JSON";
+            "Fix test|failing test|test failing|test failure|test case failure|Fix failing|RCA for|OfflineTests|fails in|ARCESB|libs update|Invalid JSON";
 
     /**
      * Enriches all failing providers with Jira ticket data using BATCH queries.
