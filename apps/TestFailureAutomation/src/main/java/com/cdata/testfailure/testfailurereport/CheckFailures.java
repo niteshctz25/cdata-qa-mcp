@@ -1075,9 +1075,16 @@ public class CheckFailures {
         List<String> clauses = new ArrayList<>();
         for (String term : summaryFilter.split("\\|")) {
             String t = term.replace("\"", "").trim();
-            if (!t.isEmpty()) clauses.add("summary ~ \"" + t + "\"");
+            // Exact phrase (escaped inner quotes): unquoted, "fails in" is split into fail AND in, which matched any bug saying "fails".
+            if (!t.isEmpty()) {
+                clauses.add("summary ~ \"\\\"" + t + "\\\"\"");
+                clauses.add("description ~ \"\\\"" + t + "\\\"\"");
+            }
         }
-        return clauses.isEmpty() ? "" : " AND (" + String.join(" OR ", clauses) + ")";
+        // A summary filter means "test-failure ticket": product Bugs (e.g. "X fails with HTTP 400") are never those.
+        return clauses.isEmpty() ? "" : " AND issuetype != \"Bug\""
+                + " AND summary !~ \"\\\"Doc Change Review\\\"\" AND summary !~ \"\\\"Doc Review\\\"\" AND summary !~ \"\\\"Documentation Review\\\"\""
+                + " AND (" + String.join(" OR ", clauses) + ")";
     }
 
     /** Query Jira for tickets matching a specific status, with optional summary text filter. */
