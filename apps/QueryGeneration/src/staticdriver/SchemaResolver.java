@@ -42,7 +42,7 @@ public class SchemaResolver {
         File[] subs = root.listFiles(File::isDirectory);
         List<File> cands = new ArrayList<>();
         if (subs != null) for (File s : subs) if (hasRsd(s)) { cands.add(s); r.candidates.add(s.getName()); }
-        if (cands.isEmpty()) { r.note = "No .rsd/.rsb files under " + root; return r; }
+        if (cands.isEmpty()) { r.folder = root; r.note = "No .rsd/.rsb files under " + root + ": fully dynamic driver, object metadata comes from sys_tables / sys_tablecolumns"; return r; }
         if (cands.size() == 1) { r.folder = cands.get(0); r.note = "Only one schema folder: " + r.folder.getName(); return r; }
 
         String schema = prop(conn, "Schema");

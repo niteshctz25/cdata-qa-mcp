@@ -47,6 +47,12 @@ public class AppServer {
         reg("/api/results",   this::hResultsApi);
         reg("/api/cancel",    this::hCancel);
         reg("/api/export",           this::hExport);
+        reg("/api/export-all",       this::hExportAll);
+        reg("/api/functions/meta",   this::hFnMeta);
+        reg("/api/functions/start",  this::hFnStart);
+        reg("/api/functions/job",    this::hFnJob);
+        reg("/api/functions/cancel", this::hFnCancel);
+        reg("/api/functions/export", this::hFnExport);
         reg("/api/analyze",          this::hAnalyze);
         reg("/api/analysis-job",     this::hAnalysisJob);
         reg("/api/analysis-results", this::hAnalysisResults);
@@ -65,7 +71,7 @@ public class AppServer {
         reg("/analysis",             ex -> send(ex, 200, "text/html;charset=utf-8", ANALYSIS_HTML));
         reg("/",              ex -> {
             if (!"/".equals(ex.getRequestURI().getPath())) { send(ex, 404, "text/plain", "Not found"); return; }
-            send(ex, 200, "text/html;charset=utf-8", MAIN_HTML.replace("</body>", PagingUi.SNIPPET + OpsUi.SNIPPET + StaticUi.SNIPPET + "</body>"));
+            send(ex, 200, "text/html;charset=utf-8", MAIN_HTML.replace("</body>", PagingUi.SNIPPET + FunctionsUi.SNIPPET + OpsUi.SNIPPET + StaticUi.SNIPPET + "</body>"));
         });
 
         server.setExecutor(Executors.newCachedThreadPool());
@@ -467,6 +473,111 @@ public class AppServer {
         try (OutputStream os = ex.getResponseBody()) { os.write(data); }
     }
 
+    // ─── Functions tab (SQL-engine checks + Jira SQLParser regressions) ───────
+
+    static List<String[]> fnRows(staticdriver.FunctionsJob job) {
+        List<String[]> rows = new ArrayList<>();
+        for (staticdriver.TestRecord r : job.snapshot())
+            rows.add(new String[]{r.query, r.status, r.category + ": " + r.testCase + " | " + r.result + " | " + r.comments + (r.aiComment.isEmpty() ? "" : " | AI: " + r.aiComment), "[]", r.request == null ? "" : r.request, ""});
+        return rows;
+    }
+
+    private void hFnMeta(HttpExchange ex) throws IOException {
+        StringBuilder sb = new StringBuilder("{\"groups\":[");
+        boolean f = true;
+        for (Map.Entry<String, Integer> e : staticdriver.FunctionsJob.groups().entrySet()) {
+            if (!f) sb.append(","); f = false;
+            sb.append("{\"name\":").append(js(e.getKey())).append(",\"count\":").append(e.getValue()).append("}");
+        }
+        sendJson(ex, 200, sb.append("]}").toString());
+    }
+
+    private final Map<String, staticdriver.FunctionsJob> fnJobs = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private void hFnStart(HttpExchange ex) throws IOException {
+        String b = body(ex);
+        AppState s = AppState.get();
+        if (!s.connected || s.driverLoader == null) { sendJson(ex, 400, "{\"error\":\"Not connected\"}"); return; }
+        String table = str(b, "table");
+        if (table.isBlank()) { sendJson(ex, 400, "{\"error\":\"Pick the table the queries run against\"}"); return; }
+        Set<String> groups = new HashSet<>(arr(b, "groups"));
+        String id = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        staticdriver.FunctionsJob job = new staticdriver.FunctionsJob(id, table);
+        fnJobs.put(id, job);
+        final String key = s.aiApiKey;
+        java.util.function.BiFunction<String, String, String> ai = "false".equals(str(b, "ai")) ? null : (sys, usr) -> {
+            try {
+                aiPermit.acquire();
+                try { return askClaude(key, sys, usr); } finally { aiPermit.release(); }
+            } catch (Exception e) { return "AI comment unavailable: " + e.getMessage(); }
+        };
+        job.start(s.driverLoader, s.connectionString, s.tables, groups, ai);
+        sendJson(ex, 200, "{\"jobId\":" + js(id) + ",\"total\":" + job.total + "}");
+    }
+
+    private void hFnJob(HttpExchange ex) throws IOException {
+        staticdriver.FunctionsJob job = fnJobs.get(qp(ex, "id"));
+        if (job == null) { sendJson(ex, 404, "{\"error\":\"Job not found\"}"); return; }
+        int from = 0; try { from = Integer.parseInt(qp(ex, "from")); } catch (Exception ignored) {}
+        List<staticdriver.TestRecord> all = job.snapshot();
+        StringBuilder sb = new StringBuilder("{\"status\":").append(js(job.status)).append(",\"error\":").append(js(job.error))
+            .append(",\"total\":").append(job.total).append(",\"progress\":").append(all.size()).append(",\"next\":").append(all.size())
+            .append(",\"table\":").append(js(job.table)).append(",\"results\":[");
+        for (int i = Math.max(0, from); i < all.size(); i++) {
+            staticdriver.TestRecord r = all.get(i);
+            if (i > Math.max(0, from)) sb.append(",");
+            sb.append("{\"group\":").append(js(r.category)).append(",\"name\":").append(js(r.testCase)).append(",\"ref\":").append(js(r.operator))
+              .append(",\"query\":").append(js(r.query)).append(",\"status\":").append(js(r.status)).append(",\"result\":").append(js(r.result))
+              .append(",\"comments\":").append(js(r.comments)).append(",\"ai\":").append(js(r.aiComment)).append(",\"request\":").append(js(r.request == null ? "" : r.request)).append("}");
+        }
+        sendJson(ex, 200, sb.append("]}").toString());
+    }
+
+    private void hFnCancel(HttpExchange ex) throws IOException {
+        staticdriver.FunctionsJob job = fnJobs.get(qp(ex, "id"));
+        if (job != null) job.cancel = true;
+        sendJson(ex, 200, "{\"ok\":true}");
+    }
+
+    private void hFnExport(HttpExchange ex) throws IOException {
+        staticdriver.FunctionsJob job = fnJobs.get(qp(ex, "id"));
+        if (job == null) { sendJson(ex, 404, "{\"error\":\"Job not found\"}"); return; }
+        File tmp = File.createTempFile("QGFunctions_", ".xlsx");
+        try { ExcelExporter.exportExecutionResults(tmp, Map.of("Functions", fnRows(job))); }
+        catch (Exception e) { sendJson(ex, 500, "{\"error\":\"Export failed: " + e.getMessage() + "\"}"); return; }
+        byte[] data = Files.readAllBytes(tmp.toPath());
+        tmp.delete();
+        ex.getResponseHeaders().set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        ex.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"Functions_results.xlsx\"");
+        ex.sendResponseHeaders(200, data.length);
+        try (OutputStream os = ex.getResponseBody()) { os.write(data); }
+    }
+
+    /** One workbook with every object that has been executed in this session (Summary + one sheet per object). */
+    private void hExportAll(HttpExchange ex) throws IOException {
+        Map<String, List<String[]>> all = new java.util.TreeMap<>();
+        for (ExecutionJob job : AppState.get().jobs.values()) {
+            if (job.status == ExecutionJob.Status.RUNNING) continue;
+            List<String[]> rows = new ArrayList<>();
+            if (job.dataMappingResult != null) rows.add(job.dataMappingResult);
+            rows.addAll(job.results);
+            if (!rows.isEmpty()) all.put(job.tableName, rows);   // latest run of an object wins
+        }
+        staticdriver.FunctionsJob fj = staticdriver.FunctionsJob.LAST;
+        if (fj != null && !fj.results.isEmpty()) all.put("Functions", fnRows(fj));
+        if (all.isEmpty()) { sendJson(ex, 404, "{\"error\":\"No finished object runs to export yet\"}"); return; }
+        File tmp = File.createTempFile("QGAll_", ".xlsx");
+        try { ExcelExporter.exportExecutionResults(tmp, all); }
+        catch (Exception e) { sendJson(ex, 500, "{\"error\":\"Export failed: " + e.getMessage() + "\"}"); return; }
+        byte[] data = Files.readAllBytes(tmp.toPath());
+        tmp.delete();
+        ex.getResponseHeaders().set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        ex.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"AllObjects_results.xlsx\"");
+        ex.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
+        ex.sendResponseHeaders(200, data.length);
+        try (OutputStream os = ex.getResponseBody()) { os.write(data); }
+    }
+
     // ─── Pagination testing ──────────────────────────────────────────────────
 
     private void hPagingStart(HttpExchange ex) throws IOException {
@@ -652,7 +763,11 @@ public class AppServer {
             user.append("\nFilter was violated. Which rows don't match the WHERE clause? Is this a client-side filtering bug, data type mismatch, or data mapping error?");
         }
 
-        String userStr = user.toString();
+        return askClaude(apiKey, system, user.toString());
+    }
+
+    /** Shared Claude call: API key if set, otherwise the Claude Code CLI (same auth the object tabs use). */
+    static String askClaude(String apiKey, String system, String userStr) throws Exception {
         // If no API key, fall back to the Claude Code CLI (uses VS Code extension auth).
         if (apiKey == null || apiKey.isBlank()) {
             String exe = findClaudeExe();
@@ -2583,7 +2698,8 @@ function renderResults(t){
   h+='<div id="dmCheck" style="margin-bottom:14px"></div>';
   h+='<div class="actionbar"><button class="btn btn-ghost" onclick="goStep(\\''+t.id+'\\',\\'query\\')">&#8592; Back to Queries</button>'
     +'<button class="btn btn-danger btn-sm" id="cancelBtn" onclick="doCancel(\\''+t.id+'\\')">&times; Cancel</button>'
-    +'<div class="grow"></div><button class="btn btn-ok" onclick="doExport(\\''+t.id+'\\')">&#8659; Download Excel</button></div>';
+    +'<div class="grow"></div><button class="btn btn-ghost" onclick="window.location.href=\\'/api/export-all\\'">&#8659; Download all objects (one workbook)</button>'
+    +'<button class="btn btn-ok" onclick="doExport(\\''+t.id+'\\')">&#8659; Download Excel</button></div>';
   h+='<div style="margin-top:16px;overflow-x:auto"><table class="rtbl"><thead><tr>'
     +'<th>#</th><th>Query</th><th>Status</th><th>Filter</th><th>Request</th><th>Message</th><th>&#129302; AI Comment</th>'
     +'</tr></thead><tbody id="rbody"></tbody></table></div>';

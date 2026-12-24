@@ -15,7 +15,8 @@ import java.util.*;
  * workbook with four sheets (CRUD Operations, Stored Procedures, Authentication, Driver-Specific Properties).
  *
  *   java -cp out-static;lib/* staticdriver.Suite --conn "..." --jar "<lib>\x.jar" [--rsd "<db or schema folder>"]
- *        --types select,paging,cud,proc,props,auth
+ *        --types select,paging,cud,proc,props,auth,functions,datamodel
+ *        [--func-table T] [--func-column StringCol]   (functions: one table, read-only; default = first table with no required column)
  *        [--page-tables A,B] [--page-sizes 8,50] [--small-page-size 3] [--big-page-size 0]
  *        [--tables A,B] [--cud-tables A,B] [--procs P,Q|*] [--props P,Q] [--exclude A,B]
  *        [--confirm-account "<TEST account>"] [--cud-tag R1] [--cud-seed T.Col=v,..] [--cud-cleanup true|false]
@@ -70,6 +71,10 @@ public class Suite {
             a.put("conn", conn);
         }
         Set<String> types = csv(a.getOrDefault("types", "select"));
+        // full object testing (SELECT) always includes the Functions sheet; opt out with --functions false
+        if (types.contains("select") && !"false".equalsIgnoreCase(a.get("functions"))) types.add("functions");
+        // the Data Model check runs by itself for exactly the objects / procedures that are being tested
+        if ((types.contains("select") || types.contains("cud") || types.contains("proc")) && !"false".equalsIgnoreCase(a.get("datamodel"))) types.add("datamodel");
         File outDir = new File(a.getOrDefault("out", System.getProperty("user.home") + File.separator + "Downloads"));
         outDir.mkdirs();
 
@@ -99,7 +104,8 @@ public class Suite {
         // objects (needed by select / cud / probe)
         StaticDriverTester.SelectRun probeRun = new StaticDriverTester.SelectRun();
         StaticDriverTester.Loaded L = StaticDriverTester.loadObjects(c, rsd, probeRun);
-        String driverType = L.tables.isEmpty() ? "Dynamic (no RSD files)" : L.sysOnly > 0 ? "Semi-dynamic (" + L.sysOnly + " sys_tables object(s) have no RSD)" : "Static (every sys_tables object has an RSD)";
+        long dynN = L.tables.stream().filter(model.TableMetadata::isDynamic).count();
+        String driverType = L.tables.isEmpty() ? "Dynamic (no RSD files)" : dynN == L.tables.size() ? "Dynamic (" + dynN + " object(s), metadata from sys_tablecolumns)" : dynN > 0 ? "Semi-dynamic (" + dynN + " object(s) without RSD, metadata from sys_tablecolumns)" : L.sysOnly > 0 ? "Semi-dynamic (" + L.sysOnly + " sys_tables object(s) have no RSD)" : "Static (every sys_tables object has an RSD)";
         System.out.println("Driver type  : " + driverType);
         String probe = "";
         for (TableMetadata t : L.tables) {
@@ -191,6 +197,62 @@ public class Suite {
             }
         }
 
+        // ── Data Model: help.htm vs RSD / RSB (offline) ──
+        if (types.contains("datamodel")) {
+            Set<String> objs = new HashSet<>(csv(a.get("tables"))); objs.addAll(csv(a.get("cud-tables")));
+            Set<String> pr = csv(a.get("procs")); if (a.getOrDefault("procs", "").equals("*")) pr = new HashSet<>();
+            boolean allProcs = types.contains("proc") && pr.isEmpty();
+            DataModelCheck.run(help, rsd, allProcs ? new HashSet<>() : objs, pr, data.dataModel);
+            System.out.println("Data Model objects checked: " + data.dataModel.size());
+        }
+
+        // ── functions + parser edge cases (once, on one table; not per object) ──
+        if (types.contains("functions")) {
+            String ft = a.get("func-table"), fc = a.get("func-column");
+            Set<String> picked = csv(a.get("tables"));
+            if (ft == null || ft.isBlank()) {
+                outer:
+                for (TableMetadata t : L.tables) {
+                    if (!picked.isEmpty() && !picked.contains(t.getTableName().toLowerCase()) && !picked.contains(t.getTableName().toLowerCase().replace("internal", ""))) continue;
+                    boolean req = false;
+                    for (ColumnMetadata k : t.getColumns()) if (k.isRequired()) req = true;
+                    if (req) continue;
+                    for (ColumnMetadata k : t.getColumns()) if (!k.isInputOnly() && OpsRunner.family(k.getXsType()).equals("string")) { ft = t.getTableName(); fc = k.getName(); break outer; }
+                }
+            } else if (fc == null || fc.isBlank()) {
+                for (TableMetadata t : L.tables) if (t.getTableName().equalsIgnoreCase(ft))
+                    for (ColumnMetadata k : t.getColumns()) if (fc == null && !k.isInputOnly() && OpsRunner.family(k.getXsType()).equals("string")) fc = k.getName();
+            }
+            System.out.println("Functions    : table " + ft + ", string column " + fc);
+            String fnum = null, fdate = null;
+            for (TableMetadata t : L.tables) if (t.getTableName().equalsIgnoreCase(String.valueOf(ft)))
+                for (ColumnMetadata k : t.getColumns()) {
+                    if (k.isInputOnly()) continue;
+                    String fam = OpsRunner.family(k.getXsType());
+                    if (fnum == null && fam.equals("number")) fnum = k.getName();
+                    else if (fdate == null && fam.equals("datetime")) fdate = k.getName();
+                }
+            FunctionTests.run(c, log, wait, ft, fc, fnum, fdate, version, new HashSet<>(), () -> false, null, data.functions);
+
+            // QueryPassThrough / SupportEnhancedSQL: ONLY when the driver's help lists the property (a capability-table cell does not count).
+            // The default is covered by the run above, so the non-default value is run here and labelled.
+            String helpText = "";
+            try { if (!help.isEmpty()) helpText = new String(java.nio.file.Files.readAllBytes(new File(help).toPath()), java.nio.charset.StandardCharsets.UTF_8); } catch (Exception ignored) {}
+            String[][] toggles = {{"QueryPassThrough", "true"}, {"SupportEnhancedSQL", "false"}};
+            for (String[] tg : toggles) {
+                if (!java.util.regex.Pattern.compile("(?i)<h1>\\s*" + tg[0] + "\\s*</h1>").matcher(helpText).find()) {
+                    System.out.println(tg[0] + " is not listed in the driver help: not tested (default only).");
+                    continue;
+                }
+                try (Connection vc = loader.connect(StaticDriverTester.withLogging(withProps(conn, tg[0], tg[1]), log.getAbsolutePath()))) {
+                    List<TestRecord> variant = new ArrayList<>();
+                    FunctionTests.run(vc, log, wait, ft, fc, fnum, fdate, version, new HashSet<>(), () -> false, null, variant);
+                    for (TestRecord r : variant) { r.category = r.category + " [" + tg[0] + "=" + tg[1] + "]"; data.functions.add(r); }
+                    System.out.println("Functions re-run with " + tg[0] + "=" + tg[1] + ": " + variant.size() + " case(s).");
+                } catch (Exception e) { System.out.println(tg[0] + "=" + tg[1] + " run failed: " + e.getMessage()); }
+            }
+        }
+
         // ── authentication ──
         if (types.contains("auth")) AuthTests.run(conn, help, probe, data.auth);
 
@@ -205,6 +267,8 @@ public class Suite {
         crud.addAll(data.cud);
         System.out.println();
         count("CRUD Operations", crud); count("Stored Procedures", data.procs); count("Authentication", data.auth); count("Driver-Specific Properties", data.props);
+        if (!data.dataModel.isEmpty()) count("Data Model", data.dataModel);
+        if (!data.functions.isEmpty()) count("Functions", data.functions);
         System.out.println("REPORT " + out.getAbsolutePath());
     }
 

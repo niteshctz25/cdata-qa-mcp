@@ -254,6 +254,15 @@ public class OpsRunner {
                 run(c, recs, log, wait, p, "Negative", "Missing required: " + q.name, call(p, without, valueMap(p, without, user)), true);
             }
             if (!req.isEmpty()) run(c, recs, log, wait, p, "Negative", "No inputs at all", call(p, List.of(), Map.of()), true);
+            // a required parameter that is empty / NULL / whitespace must be refused by the driver, no HTTP request fired
+            for (Param q : req) {
+                if (!family(q.type).equals("string")) continue;
+                String[][] bad = {{"empty string", "''"}, {"NULL", "NULL"}, {"whitespace only", "'   '"}};
+                for (String[] b : bad) {
+                    Map<Param, String> m = valueMap(p, req, user); m.put(q, b[1]);
+                    run(c, recs, log, wait, p, "Negative", "Required " + q.name + " = " + b[0], call(p, req, m), true);
+                }
+            }
             for (Param q : p.inputs) {
                 String bad = wrongFor(q);
                 if (bad == null) continue;
@@ -320,6 +329,12 @@ public class OpsRunner {
             if (!expectError) r.comments += " (placeholder values; supply real ones in Parameter values)";
         }
         r.request = StaticDriverTester.captureRequest(log, from, wait);
+        // required-parameter rule: the driver refuses the call itself, so NO request may reach the API
+        if (expectError && !r.error.isEmpty() && (name.startsWith("Missing required") || name.startsWith("No inputs") || name.startsWith("Required "))
+                && r.request != null && !r.request.isBlank()) {
+            r.status = "FAIL";
+            r.comments = "BUG: the call was rejected, but only after an HTTP request was sent. Required parameters must be enforced by the driver before any request. " + r.comments;
+        }
         recs.add(r);
         return cols;
     }
