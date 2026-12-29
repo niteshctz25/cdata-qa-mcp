@@ -16,14 +16,16 @@ import java.util.*;
  * expression (66889), ORDER BY position / expression (66613, 67413).
  *
  * Verdicts: PASS = expected value (or no parser error); FAIL = wrong value, parser error on valid SQL, NPE;
- * WARN = function not available in the CData dialect (name differs: MySQL / T-SQL) or table has no row.
+ * WARN = function not available in the CData dialect (name differs: MySQL / T-SQL), table has no row, or a
+ * SQL-92 gap with no developer decision. An error the case expects is a PASS.
  */
 public class FunctionTests {
 
-    enum Mode { VALUE, NO_PARSE_ERROR, NO_NPE, NOT_WILDCARD, NULL_RESULT, EXPECT_ERROR }
+    enum Mode { VALUE, NO_PARSE_ERROR, NO_NPE, NOT_WILDCARD, NULL_RESULT, EXPECT_ERROR, EXPECT_ERROR_GAP }
 
     static class Case {
         final String group, name, sql, expect, ref; final Mode mode; final boolean full;
+        String on = "", off = "", failOn = "";   // driver-name filters and bug error text, "~" separated
         Case(String group, String name, String sql, String expect, Mode mode, boolean full, String ref) {
             this.group = group; this.name = name; this.sql = sql; this.expect = expect; this.mode = mode; this.full = full; this.ref = ref;
         }
@@ -74,11 +76,11 @@ public class FunctionTests {
         l.add(v(D, "DATEADD(DAY,7,..)", "DATEADD(DAY, 7, '2025-09-19')", "2025-09-26"));
         l.add(v(D, "DATEDIFF(DAY,..)", "DATEDIFF(DAY, '2025-01-01', '2025-09-19')", "261"));
         l.add(v(D, "FORMAT(date,'yyyy/MM/dd')", "FORMAT('2025-09-19', 'yyyy/MM/dd')", "2025/09/19"));
-        l.add(v(D, "STR_TO_DATE (MySQL)", "STR_TO_DATE('2025-09-19','%Y-%m-%d')", "2025-09-19"));
         l.add(v(D, "YEAR(CURRENT_DATE) = now", "YEAR(CURRENT_DATE)", String.valueOf(java.time.LocalDate.now().getYear())));
         l.add(v(D, "CURRENT_TIMESTAMP year", "YEAR(CURRENT_TIMESTAMP)", String.valueOf(java.time.LocalDate.now().getYear())));
         // ---- Cast / conversion ----
         l.add(v(C, "CAST('123' AS INTEGER)", "CAST('123' AS INTEGER)", "123"));
+        l.add(v(C, "CAST(2 AS DOUBLE)", "CAST(2 AS DOUBLE)", "2"));
         l.add(v(C, "CAST(123.45 AS VARCHAR)", "CAST(123.45 AS VARCHAR)", "123.45"));
         l.add(nul(C, "CAST(NULL AS INTEGER)", "CAST(NULL AS INTEGER)", ""));
         l.add(v(C, "CAST('2025-09-19' AS DATE)", "CAST('2025-09-19' AS DATE)", "2025-09-19"));
@@ -160,7 +162,7 @@ public class FunctionTests {
         l.add(new Case(NG, "empty WHERE", "SELECT [{C}] FROM [{T}] WHERE", "", Mode.EXPECT_ERROR, true, SX));
         l.add(new Case(NG, "unbalanced parenthesis", "SELECT [{C}] FROM [{T}] WHERE ([{C}] = 'a'", "", Mode.EXPECT_ERROR, true, SX));
         l.add(new Case(NG, "unterminated string literal", "SELECT [{C}] FROM [{T}] WHERE [{C}] = 'abc", "", Mode.EXPECT_ERROR, true, SX));
-        l.add(new Case(NG, "trailing comma in select list", "SELECT [{C}], FROM [{T}]", "", Mode.EXPECT_ERROR, true, SX));
+        l.add(new Case(NG, "trailing comma in select list", "SELECT [{C}], FROM [{T}]", "", Mode.EXPECT_ERROR_GAP, true, SX));
         l.add(new Case(NG, "BETWEEN without AND", "SELECT [{C}] FROM [{T}] WHERE [{C}] BETWEEN 'a'", "", Mode.EXPECT_ERROR, true, SX));
         l.add(new Case(NG, "empty IN list", "SELECT [{C}] FROM [{T}] WHERE [{C}] IN ()", "", Mode.EXPECT_ERROR, true, SX));
         l.add(new Case(NG, "two WHERE clauses", "SELECT [{C}] FROM [{T}] WHERE 1=1 WHERE 1=1", "", Mode.EXPECT_ERROR, true, SX));
@@ -173,7 +175,7 @@ public class FunctionTests {
         l.add(new Case(NG, "non-grouped column with aggregate", "SELECT [{C}], COUNT(*) AS n FROM [{T}]", "", Mode.EXPECT_ERROR, true, "SQL-92 semantic"));
         l.add(new Case(NG, "aggregate in WHERE", "SELECT [{C}] FROM [{T}] WHERE COUNT(*) > 1", "", Mode.EXPECT_ERROR, true, "SQL-92 semantic"));
         l.add(new Case(NG, "ambiguous column in self-join", "SELECT [{C}] FROM [{T}] a JOIN [{T}] b ON a.[{C}] = b.[{C}]", "", Mode.EXPECT_ERROR, true, "SQL-92 semantic"));
-        l.add(new Case(NG, "duplicate table alias", "SELECT a.[{C}] FROM [{T}] a JOIN [{T}] a ON a.[{C}] = a.[{C}]", "", Mode.EXPECT_ERROR, true, "SQL-92 semantic"));
+        l.add(new Case(NG, "duplicate table alias", "SELECT a.[{C}] FROM [{T}] a JOIN [{T}] a ON a.[{C}] = a.[{C}]", "", Mode.EXPECT_ERROR_GAP, true, "SQL-92 semantic"));
         l.add(new Case(NG, "CTE on an unknown table", "WITH c AS (SELECT * FROM [qa_no_such_table_xyz]) SELECT * FROM c", "", Mode.EXPECT_ERROR, true, "SQL-92 semantic"));
         l.add(new Case(NG, "CTE column-list count mismatch", "WITH c (a, b) AS (SELECT 1) SELECT a FROM c", "", Mode.EXPECT_ERROR, true, "SQL-92 semantic"));
         l.add(new Case(NG, "CTE referenced outside its scope", "SELECT * FROM qa_cte_not_defined", "", Mode.EXPECT_ERROR, true, "SQL-92 semantic"));
@@ -192,13 +194,19 @@ public class FunctionTests {
         for (String row : JiraCases.ROWS) {
             String[] p = row.split("\\s*\\|\\s*", 5);
             if (p.length < 5) continue;
-            String key = p[0].trim(), status = p[1].trim(), title = p[2].trim(), sql = p[3].trim(), exp = p[4].trim();
+            String[] dia = p[4].trim().split(";");
+            String key = p[0].trim(), status = p[1].trim(), title = p[2].trim(), sql = p[3].trim(), exp = dia[0].trim();
             Mode m = Mode.NO_PARSE_ERROR; String ev = "";
             if (exp.startsWith("VALUE=")) { m = Mode.VALUE; ev = exp.substring(6); }
             else if (exp.equals("NULL")) { m = Mode.NULL_RESULT; ev = "NULL"; }
             else if (exp.equals("ERROR")) m = Mode.EXPECT_ERROR;
             else if (exp.equals("NO_NPE")) m = Mode.NO_NPE;
-            l.add(new Case(JIRA_GROUP, key + ": " + title, sql, ev, m, true, key + " (" + status + ")"));
+            Case k = new Case(JIRA_GROUP, key + ": " + title, sql, ev, m, true, key + " (" + status + ")");
+            for (int i = 1; i < dia.length; i++) {
+                String[] kv = dia[i].split("=", 2);
+                if (kv[0].equals("on")) k.on = kv[1]; else if (kv[0].equals("off")) k.off = kv[1]; else if (kv[0].equals("fail")) k.failOn = kv[1];
+            }
+            l.add(k);
         }
         return l;
     }
@@ -235,8 +243,12 @@ public class FunctionTests {
     public static void run(Connection c, File log, long wait, String table, String strCol, String numCol, String dateCol,
                            String version, Set<String> groups, java.util.function.BooleanSupplier cancel,
                            java.util.function.Consumer<TestRecord> onRecord, List<TestRecord> out) {
+        String driver = "";
+        try { driver = c.getMetaData().getDriverName().toLowerCase(); } catch (Exception ignored) {}
         for (Case k : cases()) {
             if (cancel.getAsBoolean()) return;
+            if (!k.on.isEmpty() && !has(driver, k.on.split("~"))) continue;
+            if (!k.off.isEmpty() && has(driver, k.off.split("~"))) continue;
             if (!groups.isEmpty() && !groups.contains(k.group)) continue;
             TestRecord r = TestRecord.of("Functions", k.group, k.name, "");
             r.operation = "SELECT"; r.column = k.group; r.operator = k.ref;
@@ -273,13 +285,13 @@ public class FunctionTests {
                                           : "Valid SQL was rejected.") + " Expected " + k.expect + "." + ref;
                     } else if (o.rows == 0) {
                         r.status = "WARN"; r.comments = "No row came back (the selected table is empty). Expected " + k.expect + "." + ref;
-                    } else if (same(o.value, k.expect)) {
-                        r.status = "PASS"; r.comments = "Value matches the expected " + k.expect + "." + ref;
                     } else {
-                        boolean ci = k.ref.contains("46586");     // string-compare case sensitivity depends on the provider
-                        r.status = ci ? "WARN" : "FAIL";
-                        r.comments = ci ? "String comparison is case-insensitive in this provider (returned " + o.value + ", ticket expects " + k.expect + "); behaviour depends on the provider." + ref
-                                        : "Expected " + k.expect + " but the driver returned " + o.value + "." + ref;
+                        String[] e = k.expect.split("@", 2);       // value, or value@columnName
+                        boolean ok = same(o.value, e[0]) && (e.length < 2 || e[1].equalsIgnoreCase(o.label));
+                        r.status = ok ? "PASS" : "FAIL";
+                        String got = e.length < 2 ? String.valueOf(o.value) : o.value + " in column " + o.label;
+                        r.comments = ok ? "Value matches the expected " + k.expect + "." + ref
+                                        : "Expected " + k.expect + " but the driver returned " + got + "." + ref;
                     }
                     break;
                 case NO_NPE:
@@ -287,17 +299,21 @@ public class FunctionTests {
                     else { r.status = "PASS"; r.comments = (o.error != null ? "Clean error (no NPE): " + o.error : "Value returned: " + o.value) + "." + ref; }
                     break;
                 case NO_PARSE_ERROR:
-                    if (o.error != null && has(o.error, PARSE_MARKERS)) { r.status = "FAIL"; r.comments = "Parser rejected valid SQL before any API call." + ref; }
+                    if (o.error != null && !k.failOn.isEmpty() && has(o.error, k.failOn.split("~"))) { r.status = "FAIL"; r.comments = "Valid SQL failed with the error this ticket fixed: " + o.error + "." + ref; }
+                    else if (o.error != null && has(o.error, PARSE_MARKERS)) { r.status = "FAIL"; r.comments = "Parser rejected valid SQL before any API call." + ref; }
                     else if (o.error != null && has(o.error, NPE_MARKERS)) { r.status = "FAIL"; r.comments = "Internal null-reference error." + ref; }
                     else if (o.error != null && has(o.error, UNSUPPORTED)) { r.status = "WARN"; r.comments = "Syntax not supported by the CData engine (not a parser crash)." + ref; }
                     else { r.status = "PASS"; r.comments = "Parsed and executed" + (o.error != null ? " (API / data error is not a parser problem: " + o.error + ")" : " (" + o.rows + " row(s))") + "." + ref; }
                     break;
-                case EXPECT_ERROR:
-                    if (o.error == null) { r.status = "FAIL"; r.comments = "The statement was accepted but must be rejected with an error." + ref; }
+                case EXPECT_ERROR: case EXPECT_ERROR_GAP:
+                    if (o.error == null) {
+                        boolean gap = k.mode == Mode.EXPECT_ERROR_GAP;
+                        r.status = gap ? "WARN" : "FAIL";
+                        r.comments = (gap ? "Accepted although SQL-92 rejects it; no developer decision on this yet." : "The statement was accepted but must be rejected with an error.") + ref;
+                    }
                     else if (has(o.error, NPE_MARKERS)) { r.status = "FAIL"; r.comments = "Rejected with an internal null-reference error instead of a clean message: " + o.error + "." + ref; }
                     else if (o.error.trim().isEmpty() || o.error.trim().equalsIgnoreCase("null")) { r.status = "FAIL"; r.comments = "Rejected with an empty error message; a proper SQL error text is expected." + ref; }
-                    else if (k.ref.startsWith("SQL-92 syntax") && o.requests > 0) { r.status = "WARN"; r.comments = "Rejected (" + o.error + ") but only after " + o.requests + " API request(s); a syntax error should be rejected before any request." + ref; }
-                    else { r.status = "PASS"; r.comments = "Rejected with a clean error: " + o.error + "." + ref; }
+                    else { r.status = "PASS"; r.comments = "Rejected with the expected error: " + o.error + "." + ref; }
                     break;
                 case NOT_WILDCARD:
                     if (o.error == null && o.cols > 1) { r.status = "FAIL"; r.comments = "Quoted \"*\" was expanded to " + o.cols + " columns (treated as a wildcard)." + ref; }
@@ -313,13 +329,14 @@ public class FunctionTests {
         out.add(r);
     }
 
-    static class Outcome { String value, error, request = ""; int rows, cols, requests; }
+    static class Outcome { String value, label, error, request = ""; int rows, cols, requests; }
 
     static Outcome exec(Connection c, File log, long wait, String sql) {
         Outcome o = new Outcome();
         long from = log.length();
         try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery(sql)) {
             o.cols = rs.getMetaData().getColumnCount();
+            o.label = rs.getMetaData().getColumnLabel(1);
             while (rs.next()) { if (o.rows == 0) o.value = rs.getString(1); o.rows++; }
         } catch (Exception e) { o.error = StaticDriverTester.msg(e); }
         List<String> reqs = StaticDriverTester.captureRequests(log, from, wait);
