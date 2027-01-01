@@ -29,6 +29,14 @@ Inputs (ask in plain chat for what is missing): connection string, driver jar. E
 - **Driver type** (printed at the start): *Static* = every `sys_tables` object has an RSD; *Semi-dynamic* = some `sys_tables` objects have no RSD (those are dynamic: count them, say they are untested, test them like a dynamic driver: ONE representative column per data type); *Dynamic* = no RSDs.
 - Read help.htm: Data Model sections (Tables, Views, Stored Procedures) and Connection String Options (Authentication, Miscellaneous ...). Test only the Miscellaneous properties the user names.
 
+## 0b. Documented views are always in scope
+Take the object list from the installed `help\help.htm`, starting with the views section (`#pg_restallviews` in the SharePoint REST help; the equivalent Views section for other drivers). These are the static objects backed by RSD files.
+- Test every documented view: `SELECT`, `WHERE` on its columns (including `IS NULL`, `<>`, `IN`) and `ORDER BY`, comparing with the unfiltered rows. This applies to sanity runs and to static views inside semi-dynamic or dynamic drivers.
+- Run slow views one at a time in the background. Do not drop one because it is slow.
+- This overrides "run only what is selected" (section 1) for SELECT on documented views. CUD and procedures still need the user's selection and approval.
+- Name every view that was not run as NOT TESTED, with the reason.
+- Lesson: a SharePoint sanity dropped the `Lists` view and missed DRIVERS-68131 (`TableName` in WHERE / ORDER BY).
+
 ## 1. List, never auto-run
 ```powershell
 powershell -File "$HOME/.claude/skills/static-driver-testing/scripts/list-objects.ps1" -DbFolder "<install>\db" -ConnectionString "<conn>"

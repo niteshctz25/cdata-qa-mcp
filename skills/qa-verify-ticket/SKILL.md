@@ -39,6 +39,14 @@ Test EVERYTHING the ticket and its PRs touch, in one pass, before drafting any c
 - Only after the checklist is fully run (or each gap named NOT TESTED with a reason) draft the comment.
 - A 4xx the API itself returns for malformed input and the driver passes on is expected: mark it "ERROR <code> from API (expected)", not WARN, and do not ask the developer about it.
 
+## Additional scope: documented views (every ticket)
+After the ticket's own matrix, also check the views documented in the installed `help\help.htm` (`#pg_restallviews` in the SharePoint REST help; the equivalent Views section for other drivers). These are the static objects backed by RSD files.
+- For each documented view of a provider under test: `SELECT`, `WHERE` on its columns (including `IS NULL`, `<>`, `IN`) and `ORDER BY`, compared with the unfiltered rows. Read-only.
+- Run slow views one at a time in the background. Name every view that was not run as NOT TESTED, with the reason.
+- This is an addition to the ticket scope, and overrides the "only the tables and columns the ticket names" rule for these read-only checks.
+- A failure not caused by the fix is WARN: list it in the sheet and chat, not in the QA comment.
+- Lesson: a SharePoint sanity dropped the `Lists` view and missed DRIVERS-68131 (`TableName` in WHERE / ORDER BY).
+
 ## Deep analysis and research phase (MANDATORY, before the matrix; added after the request for exhaustive edge-case coverage)
 Do this for every ticket, in addition to the Full-coverage rule. Output: a short "Research notes + edge-case register" saved to `D:\LogFile\<KEY>\research.md` (first sheet of the workbook gets the same list as `Edge-case register`: id, edge case, source of the idea, query/call, expected, result). Scope still follows the ticket's own tables/columns/properties; edge cases go deep on those, not wide onto other objects.
 
